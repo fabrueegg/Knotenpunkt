@@ -7,6 +7,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#17357e">
 </head>
 <body>
 <canvas id="c" aria-label="3D-Karte"></canvas>
@@ -57,6 +61,7 @@
   <div class="mbox">
     <h1>Knotenpunkt</h1>
     <p>Gleise ziehen, Berge durchbohren, ein Land verbinden.</p>
+    <div id="appR" class="row" style="margin:0 0 12px" hidden><button id="bApp" hidden>Als App installieren</button><button id="bNeu" hidden>Neue Version starten</button></div>
     <div id="mliste"></div>
     <div id="vollR" class="row" hidden><button id="bQuer">Quer im Vollbild spielen</button><button id="bVoll">Vollbild ein oder aus</button></div>
     <details><summary>Spielstand sichern oder laden</summary>
@@ -108,7 +113,7 @@
 </div>
 <div id="toast" role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="three.min.js"></script>
 <script src="gelaende.js"></script>
 <script src="flotte.js"></script>
 <script src="geld.js"></script>
@@ -145,5 +150,6 @@
 <script src="lehre.js"></script>
 <script src="zentrale.js"></script>
 <script src="spiel.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

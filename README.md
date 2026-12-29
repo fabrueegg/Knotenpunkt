@@ -8,7 +8,11 @@ Es gibt keinen Build-Schritt. Im Ordner einen einfachen Webserver starten und di
 
     python3 -m http.server 8000
 
-Dann http://localhost:8000 aufrufen. Three.js 0.160 und die Schrift Inter werden aus dem Internet geladen.
+Dann http://localhost:8000 aufrufen. Three.js 0.160 liegt bei (MIT-Lizenz), nur die Schrift Inter kommt aus dem Internet.
+
+## Als App
+
+Unter https://fabrueegg.github.io/Knotenpunkt/ lässt sich das Spiel installieren und danach ohne Internet spielen. Vor jedem Hochladen `python3 version.py` ausführen, damit installierte Apps die neue Version laden.
 
 ## Aufbau
 
@@ -23,6 +27,7 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 | `welt.js`, `welt2.js`, `natur*.js`, `himmel.js` | 3D-Darstellung und Landschaft |
 | `zuege.js`, `koepfe.js`, `fahrzeuge.js`, `lastwagen.js` | Modelle der Züge und Strassenfahrzeuge |
 | `strassen.js`, `strassenbild.js` | Strassennetz und Darstellung |
+| `app.js`, `sw.js`, `manifest.webmanifest` | Installation als App, Offline-Speicher, Updates |
 | `style.css` | Gestaltung, inklusive Handy hoch und quer |
 
 Stand: Prototyp 21

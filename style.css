@@ -208,3 +208,11 @@ button,#top,#tools,#opt{user-select:none;-webkit-user-select:none;touch-action:m
  .bau #unten{pointer-events:none}.bau #opt{padding:7px 4px 7px 8px;min-height:64px}.bau #opt>*{box-shadow:none}.bau #opt .w{max-width:104px}.bau #opt>.chip{max-width:130px}.bau #setzR{align-self:stretch;padding:7px calc(8px + var(--sr)) 7px 10px;gap:10px;min-height:64px}.bau #setz{min-width:132px}
  #opt .wo .aus.kach{width:max-content;display:flex;flex-wrap:wrap;max-width:424px}.kach button{width:96px}#opt .wo .aus.breit{display:flex;gap:14px}#opt .breit>div+div{margin-top:0}.kach button{min-height:60px}
 }
+
+/* Vollbild im Hochformat: Platz für die Kameraöffnung */
+@media(max-width:760px) and (min-height:501px){
+ :root{--st:env(safe-area-inset-top,0px);--su:env(safe-area-inset-bottom,0px)}
+ #top{height:calc(50px + var(--st));padding-top:var(--st)}#zen{padding-top:var(--st)}.mbox{padding-top:calc(clamp(20px,5vh,56px) + var(--st))}#tools{padding-bottom:calc(3px + var(--su))}
+ #kasse,body:not(.mitP) #kasse{top:calc(58px + var(--st))}#energie,body:not(.mitP) #energie{top:calc(107px + var(--st))}#ausgabe,body:not(.mitP) #ausgabe{top:calc(106px + var(--st))}body.strom #ausgabe{top:calc(152px + var(--st))!important}
+ #ziele{top:calc(58px + var(--st))}#vorher,#sed{top:calc(56px + var(--st))}
+}
