@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Knotenpunkt Bahnbauspiel</title>
+<meta name="claude:search" content="Bahnbau-Simulation im Browser mit 3D-Alpenlandschaft und Storymodus: acht Kapitel, offene Karte mit 16 Orten, Konzessionen, Aufträge, freischaltbare Züge (ICN, FV-Dosto, Re 4/4 II, IC2000) und Zugbaukasten. Man zieht Gleise durch Gelände mit Tunneln, Kehrtunneln und Brücken, setzt Schweizer Signale (Typ L oder N) lässt Züge nach Taktfahrplan fahren und achtet auf Baukosten, Betrieb und Gewinn. Eine Anleitung erklärt, wie man Signale setzt. Mit Dörfern, Strassen, Bahnübergängen, Szenarien, Sandbox und Bildfahrplan, spielbar am Smartphone. Eisenbahnspiel, Stellwerk, train simulator, railway builder.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="3D-Karte"></canvas>
+<div id="labels"></div>
+<div id="tip" hidden></div>
+<div id="kreuz" class="griff" hidden aria-hidden="true"></div><div id="dreh" class="griff" hidden aria-hidden="true"></div>
+
+<header id="top">
+  <button id="bMenu" class="flat">Menü</button>
+  <strong id="szName"></strong>
+  <div id="uhr"><time id="zeit">06:00:00</time><button id="wetter" aria-expanded="false" aria-label="Wetter und Vorhersage"><i></i><span></span></button>
+    <button id="tKurz" class="flat" aria-label="Tempo ändern">5×</button>
+    <div class="seg" id="tempo" role="group" aria-label="Tempo">
+      <button data-v="0" aria-label="Pause">Pause</button><button data-v="1">1×</button><button data-v="5">5×</button><button data-v="20">20×</button><button data-v="60">60×</button>
+    </div></div>
+  <div id="quote"></div>
+  <button id="bKarte" class="flat" title="Taste M">Karte</button>
+  <button id="bPanel" class="flat">Fahrplan</button>
+</header>
+
+<button id="kasse" aria-label="Finanzen öffnen"></button><button id="energie" aria-label="Bahnstrom öffnen" hidden><svg viewBox="0 0 26 26" width="18" height="18" fill="#ffcc00" stroke="#14171f" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M15 3L6 15h6l-1 8 9-12h-6z"/></svg><span></span></button><div id="ausgabe" aria-hidden="true"></div>
+<div id="vorher" hidden></div>
+<section id="sed" hidden aria-label="Zeit und Wetter einstellen"></section>
+<section id="ziele" hidden></section>
+<section id="info" hidden></section>
+
+<aside id="panel">
+  <nav class="tabs" role="tablist"><button data-t="linien">Linien</button><button data-t="bild">Grafik</button><button data-t="geld">Finanzen</button><button data-t="strom" id="tabS" hidden>Strom</button><button data-t="meld">Meldungen</button></nav>
+  <button id="pZu" aria-label="Schliessen">×</button>
+  <div id="pBody"></div>
+  <div id="pBild" hidden><label>Strecke der Linie <select id="bildL"></select></label><canvas id="bf"></canvas><p class="fein">Zeit läuft nach unten. Blass: Plan. Kräftig: gefahren.</p></div>
+</aside>
+
+<footer id="unten">
+  <div id="opt"></div>
+  <div id="setzR"><output id="preis"></output><button id="ende" hidden>Fertig</button><button id="setz" hidden></button></div>
+  <div id="tools" role="toolbar" aria-label="Werkzeuge"></div>
+</footer>
+
+<section id="zen" hidden aria-label="Zentrale">
+  <header><nav id="zNav"></nav><button id="zZu" aria-label="Schliessen">×</button></header>
+  <div id="zStufe" hidden></div>
+  <div id="zBody"></div>
+</section>
+<section id="ansage" hidden role="dialog" aria-label="Kapitel"></section>
+
+<div id="menu">
+  <div class="mbox">
+    <h1>Knotenpunkt</h1>
+    <p>Gleise ziehen, Berge durchbohren, ein Land verbinden.</p>
+    <div id="mliste"></div>
+    <div id="vollR" class="row" hidden><button id="bQuer">Quer im Vollbild spielen</button><button id="bVoll">Vollbild ein oder aus</button></div>
+    <details><summary>Spielstand sichern oder laden</summary>
+      <div class="row"><button id="bSave">Im Browser speichern</button><button id="bLoad">Gespeicherten laden</button></div>
+      <label for="code">Spielstand als Text, zum Weitergeben oder Einfügen</label>
+      <textarea id="code" rows="3" spellcheck="false"></textarea>
+      <div class="row"><button id="bExp">Text erzeugen und kopieren</button><button id="bImp">Aus Text laden</button></div>
+      <p id="sMsg" role="status"></p>
+    </details>
+    <details><summary>Signale richtig setzen</summary>
+      <svg id="schema" viewBox="0 0 440 150" role="img" aria-label="Kreuzungsstelle mit zwei Einfahrsignalen aussen und vier Ausfahrsignalen innen"><g fill="none" stroke-width="5" stroke-linecap="round"><path stroke="#2f7de1" d="M8 75H92"/><path stroke="#c9a100" d="M92 75H140M112 75L150 48"/><path stroke="#18a05b" d="M140 75H300"/><path stroke="#d43a72" d="M150 48H290"/><path stroke="#c9a100" d="M300 75H348M290 48L328 75"/><path stroke="#2f7de1" d="M348 75H432"/></g><g fill="#d8232a" stroke="#14161a" stroke-width="2"><circle cx="92" cy="60" r="6"/><circle cx="348" cy="92" r="6"/><circle cx="140" cy="92" r="6"/><circle cx="300" cy="61" r="6"/><circle cx="150" cy="62" r="6"/><circle cx="290" cy="33" r="6"/></g><g fill="#14171f" font-size="14" font-weight="600"><text x="8" y="44">Einfahrsignal</text><text x="340" y="118">Einfahrsignal</text><text x="162" y="120">4 Ausfahrsignale</text><text x="190" y="20">Kreuzungsstelle</text></g></svg>
+      <ul>
+        <li>Zwischen zwei Hauptsignalen darf nur ein Zug sein. Im Werkzeug «Signal» hat jeder Abschnitt eine eigene Farbe.</li>
+        <li>Vor jede Weiche gehört aus jeder Richtung ein Hauptsignal, damit nie zwei Züge gleichzeitig darauf fahren.</li>
+        <li>Ausfahrsignale stehen am Gleisende vor der Weiche, dort wo sich zwei Züge noch nicht berühren. Einfahrsignale stehen rund 60 m vor der Weichenspitze.</li>
+        <li>Zwischen den Weichen eines Bahnhofkopfs steht kein Signal, sonst bleibt ein Zug darauf stehen und blockiert alles.</li>
+        <li>Vorsignale gehören rund 1 km vor das Hauptsignal.</li>
+        <li>Grüne Pfeile zeigen fehlende Signale. Üben kannst du das im Szenario «Erste Fahrt».</li>
+      </ul>
+    </details>
+    <details><summary>Bedienung und Signale</summary>
+      <ul>
+        <li>Karte schieben: ziehen oder WASD. Drehen: rechte Maustaste ziehen oder Q/E. Zoomen: Mausrad oder zwei Finger.</li>
+        <li>Gleis: zwei Klicks je Abschnitt, weiterklicken setzt fort, Esc beendet. Ein Klick auf ein bestehendes Gleis legt eine Weiche.</li>
+        <li>Am Handy: Stelle antippen, die Vorschau mit dem Ring nachschieben und mit dem blauen Knopf bauen. Bezahlt wird erst dann. Beim Bahnhof dreht der zweite Ring das Gebäude. In der Zeile unten stehen die gewählten Werte, antippen ändert sie. Kehre liegt unter «Gleis», Perron und Depot unter «Bahnhof», Signal und Strom unter «Technik».</li>
+        <li>Parallelgleis: im Werkzeug «Gleis» auf «Parallel» stellen und Anfang und Ende auf einem bestehenden Gleis setzen. Die Seite, auf der du zielst, bestimmt die Lage.</li>
+        <li>Perron-Baukasten: Perrons lassen sich um 40 m verlängern und mit Dach, Bänken, Warteraum und Unterführung ausstatten. Gute Ausstattung bringt mehr Reisende. Ist das Perron kürzer als der Zug, bleiben hintere Türen zu.</li>
+        <li>Höhe: «Gelände» folgt dem Boden, «Eben» hält die Höhe, «Steigen» und «Fallen» nutzen die erlaubte Neigung aus. Mit − und + (Tasten F und R) baust du tiefer oder höher. Tunnel und Brücken entstehen von selbst.</li>
+        <li>In der Vorschau ist Violett Tunnel und Orange Brücke. Über einem anderen Gleis braucht es 6 m Abstand.</li>
+        <li>Brücken: «Auto» wählt die Bauart passend zu Höhe und Hindernis. Du kannst Steinviadukt, Beton oder Stahlfachwerk vorgeben, auch nachträglich mit einem Tipp auf die Brücke.</li>
+        <li>Depot: Werkzeug «Bahnhof», Art «Depot». Nachts fahren die Züge leer dorthin und am Morgen wieder hinaus. Wie lange eine Linie fährt, stellst du bei ihr unter «Betriebszeit» ein.</li>
+        <li>Depot antippen und «Depot ausbauen»: mehr Gleise, länger, besserer Bau oder ein zweiter Ausgang. Mit zwei Ausgängen führt die Strecke durch das Depot, ein Gleis bleibt dafür frei.</li>
+        <li>In den beiden Sandboxen stellt der Wetterknopf neben der Uhr Zeit, Licht, Wetter und Andrang ein.</li>
+        <li>Strom: Unterwerke speisen die Strecke, Leitungen verbinden sie mit Kraftwerken oder dem Landesnetz. Im Werkzeug «Strom» sind gut versorgte Gleise grün, schwach versorgte orange und unversorgte rot.</li>
+        <li>Kehre: setzt an einem offenen Gleisende einen Kreisbogen an, der Höhe gewinnt. 360° im Berg ergibt einen Kehrtunnel.</li>
+        <li>Schwere Güterzüge schaffen 27 ‰, auf 40 ‰ schleichen sie nur noch.</li>
+        <li>Signale stehen links vom Gleis. Tippe auf ein Gleis, dreh oder verschiebe das Signal mit den Knöpfen und setze es dann. Es rastet an sinnvollen Stellen ein. Ein Tipp auf ein bestehendes Signal öffnet es zum Bearbeiten.</li>
+        <li>«Anlage planen» zeigt alle Signale für einen Bahnhof oder eine Strecke mit Preis. Einzelne kannst du antippen und weglassen.</li>
+        <li>Blocksignale werden vorgeschlagen, sobald sich Züge im Fahrplan dichter folgen, als die Abschnitte erlauben. Rote Marken im Werkzeug «Signal» melden schlecht platzierte Signale.</li>
+        <li>Zwischen zwei Hauptsignalen fährt immer nur ein Zug. Ohne Vorsignal muss ein Zug mit Halt rechnen und bremst, bis er das Hauptsignal sieht.</li>
+        <li>Auf Doppelspur wird links gefahren. Stehen Signale nur für eine Richtung, ist das die Regelrichtung.</li>
+      </ul>
+      <div id="tafel"></div>
+      <label class="chk"><input type="checkbox" id="sysN"> Signale als Typ N zeigen (Zahlen statt Farbkombinationen)</label>
+      <label class="chk"><input type="checkbox" id="opNacht"> Tag und Nacht nach der Spieluhr</label>
+      <label class="chk"><input type="checkbox" id="opWetter"> Wetter mit Regen, Schnee und Nebel</label>
+    </details>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="gelaende.js"></script>
+<script src="flotte.js"></script>
+<script src="geld.js"></script>
+<script src="bauhilfe.js"></script>
+<script src="ausbau.js"></script>
+<script src="welt-daten.js"></script>
+<script src="wetter.js"></script>
+<script src="markt.js"></script>
+<script src="strom.js"></script>
+<script src="depot.js"></script>
+<script src="signale.js"></script>
+<script src="sim.js"></script>
+<script src="story.js"></script>
+<script src="wege.js"></script>
+<script src="strassen.js"></script>
+<script src="welt.js"></script>
+<script src="welt2.js"></script>
+<script src="zuege.js"></script>
+<script src="koepfe.js"></script>
+<script src="fahrzeuge.js"></script>
+<script src="lastwagen.js"></script>
+<script src="stadt.js"></script>
+<script src="haeuser.js"></script>
+<script src="ortsbild.js"></script>
+<script src="natur.js"></script>
+<script src="detail.js"></script>
+<script src="bauten.js"></script>
+<script src="strassenbild.js"></script>
+<script src="depotbild.js"></script>
+<script src="natur2.js"></script>
+<script src="verlad.js"></script>
+<script src="leute.js"></script>
+<script src="himmel.js"></script>
+<script src="lehre.js"></script>
+<script src="zentrale.js"></script>
+<script src="spiel.js"></script>
+</body>
+</html>

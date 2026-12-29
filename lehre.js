@@ -1,0 +1,19 @@
+/* Anleitung in «Erste Fahrt»: vom ersten Gleis bis zur gesicherten Kreuzungsstelle */
+'use strict';
+const LEHRE = (() => {
+  const st = g => [...g.netz.stations.values()], weichen = N => { let n = 0; for (const k of N.nodes.values()) for (const s of k.ends) if (s.length > 1) n++; return n; }, rat = (g, a) => g.netz.signalRat().filter(r => r.art === a || a === 'vor' && r.art === 'mast'), rest = a => g => { const n = rat(g, a).length; return n ? `noch ${n}` : ''; };
+  const haupt = N => { let b = null; for (const e of N.edges.values()) if (!b || e.len > b.len) b = e; return b; }, mitte = g => { const e = haupt(g.netz); return e ? [-260, 260].map(d => Netz.at(e, Math.max(5, Math.min(e.len - 5, e.len / 2 + d)))) : []; }, takt5 = g => g.linien.some(L => L.aktiv && L.plan && L.takt <= 5);
+  const verbunden = g => SZENEN.s1.ziele[0][1](g), loop = g => weichen(g.netz) >= 2;
+  return [
+    { t: 'Strecke bauen', x: 'Wähle <b>Gleis</b>. Setze den Anfang auf den gelben Ring bei Birchegg und das Ende auf den Ring bei Lochmüli.', tool: 'gleis', opt: { form: 'frei', spur: 1 }, marken: g => { const [a, b] = st(g); return [...g.netz.nodes.values()].filter(n => (!n.ends[0].length || !n.ends[1].length) && Math.abs(n.x) < 1450); }, ok: verbunden },
+    { t: 'Erste Linie', x: 'Öffne <b>Fahrplan</b>, drücke <b>Neue Linie</b> und tippe dann beide Bahnhöfe auf der Karte an.', tool: 'wahl', marken: () => [], ok: g => g.linien.some(L => L.plan && L.aktiv) },
+    { t: 'Warum Signale?', x: 'Zwischen zwei Hauptsignalen darf immer nur <b>ein Zug</b> sein. Deine Strecke hat noch keine, sie ist also ein einziger Abschnitt. Für mehr Züge braucht es eine Kreuzungsstelle und Signale.', weiter: true, marken: () => [] },
+    { t: 'Kreuzungsstelle bauen', x: 'Wähle <b>Gleis</b>, dann <b>Parallel</b>. Setze Anfang und Ende auf die zwei Ringe in der Streckenmitte. Die Weichen entstehen von selbst.', tool: 'gleis', opt: { form: 'par', ab: 8, en: 'w' }, marken: mitte, ok: loop },
+    { t: 'Ausfahrsignale', x: 'Wähle <b>Signal</b>. In der Kreuzungsstelle braucht <b>jedes Gleis vor jeder Weiche</b> ein Hauptsignal. Dort wartet ein Zug, bis die Einspur frei ist. Die grünen Pfeile zeigen Ort und Fahrtrichtung.', tool: 'signal', opt: { sig: 'K' }, marken: g => rat(g, 'aus'), zahl: rest('aus'), ok: g => loop(g) && !rat(g, 'aus').length },
+    { t: 'Einfahrsignale', x: 'Auf der Einspur steht rund <b>60 m vor der Weiche</b> ein Hauptsignal. Es lässt den Zug erst ein, wenn ein Gleis in der Kreuzungsstelle frei ist, und schützt die Weiche.', tool: 'signal', opt: { sig: 'K' }, marken: g => rat(g, 'ein'), zahl: rest('ein'), ok: g => loop(g) && !rat(g, 'ein').length && !rat(g, 'aus').length },
+    { t: 'Vorsignale', x: 'Ein schneller Zug braucht rund 1 km zum Bremsen. Das <b>Vorsignal</b> kündigt an, was das Hauptsignal zeigt. Ohne Vorsignal muss der Zug vorsichtshalber bremsen.', tool: 'signal', opt: { sig: 'V' }, marken: g => rat(g, 'vor'), zahl: rest('vor'), ok: g => loop(g) && !g.netz.signalRat().length },
+    { t: 'Abschnitte ansehen', x: 'Im Werkzeug <b>Signal</b> hat jeder Abschnitt eine eigene Farbe. <b>Eine Farbe, ein Zug.</b> Die zwei Gleise der Kreuzungsstelle sind getrennte Abschnitte, darum können Züge aneinander vorbei.', tool: 'signal', weiter: true, marken: () => [] },
+    { t: 'Dichter fahren', x: 'Öffne <b>Fahrplan</b>, tippe auf deine Linie und stelle den <b>Takt auf 5 min</b>. Nun sind zwei Züge gleichzeitig unterwegs.', tool: 'wahl', marken: () => [], ok: takt5 },
+    { t: 'Fahrstrassen lesen', x: '<b>Rot</b> ist besetzt, <b>Gelb</b> ist die gesicherte Fahrstrasse bis zum nächsten Halt zeigenden Signal. Schau zu, wie sich die Züge in der Mitte kreuzen.', tool: 'wahl', marken: () => [], ort: g => mitte(g)[0] && Netz.at(haupt(g.netz), haupt(g.netz).len / 2), zahl: g => `${Math.min(8, g.serie5 || 0)}/8 pünktlich`, ok: g => takt5(g) && (g.serie5 || 0) >= 8 },
+  ];
+})();
