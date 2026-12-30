@@ -5,7 +5,7 @@ const TITEL = ['Nebenbahn', 'Regionalbahn', 'Talbahn', 'Kantonsbahn', 'Städteba
 const PAKETE = [ // was sich kaufen lässt: Stufe, Preis, Inhalt (t Triebzug, l Loks, w Wagen)
   { id: 'domino', name: 'Domino', st: 1, preis: 0, t: ['domino'] }, { id: 'lok1', name: 'Re 4/4 II und EW IV', st: 1, preis: 0, l: ['re44'], w: 'ab', text: 'Lok und Wagen frei zusammenstellen.' },
   { id: 'steuer', name: 'EW IV Steuerwagen', st: 2, preis: 3e6, w: 's', text: 'Pendelzüge wenden ohne Umsetzen der Lok.' }, { id: 'flirt', name: 'FLIRT', st: 2, preis: 6e6, t: ['flirt'] },
-  { id: 'gut1', name: 'Schüttgut- und Kesselwagen', st: 2, preis: 1e6, w: 'ok', text: 'Für Kies, Schotter und Zement. Die Re 4/4 II zieht sie.' }, { id: 're66', name: 'Re 6/6 und Schiebewandwagen', st: 2, preis: 5e6, l: ['re66'], w: 'h', t: ['gemischt'] },
+  { id: 'gut1', name: 'Schüttgut- und Kesselwagen', st: 2, preis: 1e6, w: 'okqug', text: 'Auch Schotterwagen, Seitenkipper und Silowagen, für Kies, Schotter und Zement. Die Re 4/4 II zieht sie.' }, { id: 're66', name: 'Re 6/6, Schiebewand- und Rungenwagen', st: 2, preis: 5e6, l: ['re66'], w: 'hw', t: ['gemischt'] },
   { id: 'rest', name: 'EW IV Restaurant', st: 3, preis: 4e6, w: 'r', text: 'Mehr Komfort bringt mehr Reisende.' }, { id: 'icn', name: 'ICN Neigezug', st: 3, preis: 2e7, t: ['icn'] },
   { id: 'dosto', name: 'KISS', st: 4, preis: 3e7, t: ['dosto'] }, { id: 'ic2000', name: 'Re 460 und IC2000', st: 4, preis: 3.5e7, l: ['re460'], w: 'ABRS', t: ['re460'] },
   { id: 'vectron', name: 'Vectron und Containerwagen', st: 5, preis: 3e7, l: ['vectron'], w: 'c', t: ['container'] }, { id: 'doppel', name: 'Doppeltraktion', st: 5, preis: 2e7, text: 'Zwei gleiche Triebzüge gekuppelt fahren.' },

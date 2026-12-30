@@ -10,8 +10,8 @@ const TYPEN = {
   fv:     { name: 'FV-Dosto (RABe 502)', kurz: 'FV-Dosto', dienst: 'InterCity', v: 200, t: 480, kw: 7500, kN: 380, am: .75, b: .8, sm: 40, wagen: [25.6, 24.9, 24.9, 24.9, 24.9, 24.9, 24.9, 25.6], kosten: [600, 21, 4.4e6], doppel: true, text: 'Der längste Doppelstockzug für die Hauptachsen.' },
   giruno: { name: 'Giruno (RABe 501)', kurz: 'Giruno', dienst: 'Schneller InterCity', v: 250, t: 380, kw: 6000, kN: 300, am: .75, b: .8, sm: 40, wagen: [21, 18, 18, 18, 18, 18, 18, 18, 18, 18, 21], kosten: [405, 18, 4e6], doppel: true, text: 'Schnellster Zug der Flotte, mit niedrigem Einstieg.' },
   re460:  { name: 'IC2000 mit Re 460', kurz: 'IC2000', dienst: 'InterCity', v: 200, t: 440, kw: 6100, kN: 300, am: .7, b: .65, sm: 45, wagen: [18.5, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8, 26.8], kosten: [590, 20, 3e6], text: 'Lok, sechs Doppelstockwagen und Steuerwagen.' },
-  gemischt: { name: 'Güterzug mit Re 6/6', kurz: 'Güterzug', dienst: 'Fracht', v: 100, t: 1250, kw: 7850, kN: 398, am: .4, b: .5, sm: 45, fracht: 780, wagen: [19.3, ...Array(14).fill(16.5)], arten: [2, 5, 5, 4, 4, 4, 6, 6, 6, 5, 3, 31, 4, 5, 32], kosten: [0, 17, 2.2e6], text: 'Schwerer gemischter Zug, sechs angetriebene Achsen.' },
-  container: { name: 'Containerzug mit Vectron', kurz: 'Container', dienst: 'Fracht', v: 120, t: 900, kw: 6400, kN: 320, am: .4, b: .55, sm: 45, fracht: 520, wagen: [19, ...Array(11).fill(20)], arten: [2, 3, 31, 32, 31, 3, 3, 32, 3, 31, 32, 3], kosten: [0, 15, 2e6], text: 'Leichter und schneller als der schwere Güterzug.' },
+  gemischt: { name: 'Güterzug mit Re 6/6', kurz: 'Güterzug', dienst: 'Fracht', v: 100, t: 1250, kw: 7850, kN: 398, am: .4, b: .5, sm: 45, fracht: 780, wagen: [19.3, 16.5, 16.5, 13, 17, 18.5, 16, 16, 20, 13, 15.5, 18, 16.5, 17, 17.5], arten: [2, 5, 51, 52, 4, 42, 6, 61, 64, 62, 63, 44, 43, 31, 3], kosten: [0, 17, 2.2e6], text: 'Schwerer gemischter Zug, sechs angetriebene Achsen.' },
+  container: { name: 'Containerzug mit Vectron', kurz: 'Container', dienst: 'Fracht', v: 120, t: 900, kw: 6400, kN: 320, am: .4, b: .55, sm: 45, fracht: 520, wagen: [19, ...Array(11).fill(20)], arten: [2, 3, 31, 32, 33, 3, 32, 31, 3, 33, 31, 32], kosten: [0, 15, 2e6], text: 'Leichter und schneller als der schwere Güterzug.' },
 };
 /* ---------- Baukasten: Loks und Wagen ---------- */
 const LOKS = {
@@ -29,10 +29,14 @@ const WAGEN = { // Kürzel -> Wagen. art: Aussehen (0 zweite, 7 erste Klasse, 1 
   A: { name: 'IC2000 1. Klasse', kurz: 'IC2000', m: 'ic2000', art: 7, len: 26.8, t: 54, pl: 76, kom: .02, v: 200, kosten: [1.6, 2.8e5] },
   R: { name: 'IC2000 Restaurant', kurz: 'IC2000', m: 'ic2000', art: 8, len: 26.8, t: 55, pl: 60, kom: .08, v: 200, kosten: [2, 3.6e5] },
   S: { name: 'IC2000 Steuerwagen', kurz: 'IC2000', m: 'ic2000', art: 1, len: 26.8, t: 53, pl: 86, steuer: true, v: 200, kosten: [1.6, 3.6e5] },
-  c: { name: 'Containerwagen', kurz: 'Container', m: 'gut', art: 31, len: 20, t: 74, last: 48, v: 120, kosten: [.7, 7e4] },
-  k: { name: 'Kesselwagen', kurz: 'Kessel', m: 'gut', art: 4, len: 16.5, t: 84, last: 58, v: 100, kosten: [.7, 8e4] },
-  h: { name: 'Schiebewandwagen', kurz: 'Schiebewand', m: 'gut', art: 5, len: 16.5, t: 78, last: 52, v: 120, kosten: [.7, 8e4] },
-  o: { name: 'Schüttgutwagen', kurz: 'Schüttgut', m: 'gut', art: 6, len: 16.5, t: 86, last: 60, v: 100, kosten: [.7, 6e4] },
+  c: { name: 'Containerwagen', kurz: 'Container', m: 'gut', art: 31, arten: [3, 31, 32, 33], len: 20, t: 74, last: 48, v: 120, kosten: [.7, 7e4] },
+  k: { name: 'Kesselwagen', kurz: 'Kessel', m: 'gut', art: 4, arten: [4, 42, 41], len: 16.5, t: 84, last: 58, v: 100, kosten: [.7, 8e4] },
+  h: { name: 'Schiebewandwagen', kurz: 'Schiebewand', m: 'gut', art: 5, arten: [5, 51, 5, 52], len: 16.5, t: 78, last: 52, v: 120, kosten: [.7, 8e4] },
+  o: { name: 'Schüttgutwagen', kurz: 'Schüttgut', m: 'gut', art: 6, arten: [6, 6, 61], len: 16.5, t: 86, last: 60, v: 100, kosten: [.7, 6e4] },
+  q: { name: 'Schotterwagen', kurz: 'Schotter', m: 'gut', art: 62, len: 13, t: 40, last: 27, v: 100, kosten: [.35, 3.5e4] },
+  u: { name: 'Seitenkipper', kurz: 'Kipper', m: 'gut', art: 63, len: 15.5, t: 80, last: 55, v: 100, kosten: [.7, 6.5e4] },
+  w: { name: 'Rungenwagen', kurz: 'Rungen', m: 'gut', art: 64, len: 20, t: 84, last: 58, v: 100, kosten: [.7, 6e4] },
+  g: { name: 'Silowagen', kurz: 'Silo', m: 'gut', art: 43, arten: [43, 44, 45], len: 17.5, t: 86, last: 60, v: 100, kosten: [.7, 8e4] },
 };
 const ZUGMAX = 420; // längster Zug in Metern
 const ZUGKOSTEN = {};
@@ -45,11 +49,11 @@ for (const k in TYPEN) typFertig(k, TYPEN[k]);
 function typVon(id) {
   if (Object.hasOwn(TYPEN, id)) return TYPEN[id]; id = String(id); let m = /^x2-(\w+)$/.exec(id);
   if (m && Object.hasOwn(TYPEN, m[1]) && TYPEN[m[1]].doppel) { const e = TYPEN[m[1]]; return typFertig(id, { ...e, doppel: false, zwei: e.id, name: '2 × ' + e.name, kurz: '2 × ' + e.kurz, t: 2 * e.t, kw: 2 * e.kw, kN: 2 * e.kN, wagen: [...e.wagen, ...e.wagen], kosten: e.kosten.map((x, i) => x * (i === 1 ? 1.8 : 2)), text: 'Zwei Einheiten gekuppelt: doppelt so viele Plätze.' }); }
-  m = /^k-((?:\w+-){1,2})([abrsBARSckho]{1,24})$/.exec(id); const L = m && m[1].split('-').filter(Boolean); if (!m || L.some(l => !Object.hasOwn(LOKS, l))) return null;
+  m = /^k-((?:\w+-){1,2})([abrsBARSckhoquwg]{1,24})$/.exec(id); const L = m && m[1].split('-').filter(Boolean); if (!m || L.some(l => !Object.hasOwn(LOKS, l))) return null;
   const lok = L.map(l => LOKS[l]), W = [...m[2]].map(c => WAGEN[c]), gut = W.some(w => w.last); if (gut && W.some(w => w.pl)) return null; if (W.some((w, i) => w.steuer && i < W.length - 1)) return null;
   const s = (A, f) => A.reduce((n, x) => n + f(x), 0), zahl = new Map(); for (const w of W) zahl.set(w.kurz, (zahl.get(w.kurz) || 0) + 1); const wt = [...zahl].map(([k, n]) => n + ' ' + k).join(' + '), ln = (lok.length > 1 ? '2 × ' : '') + lok[0].name;
   const T = { komp: true, name: `${ln} + ${wt}`, kurz: `${lok[0].name} + ${W.length}`, dienst: gut ? 'Fracht' : 'Reisezug', v: Math.min(...lok.map(l => l.v), ...W.map(w => w.v)), t: s(lok, l => l.t) + s(W, w => w.t), kw: s(lok, l => l.kw), kN: s(lok, l => l.kN), am: gut ? .4 : .75, b: gut ? .52 : .65, sm: 45,
-    wagen: [...lok.map(l => l.len), ...W.map(w => w.len)], teile: [...lok.map(l => [l.m, 2]), ...W.map(w => [w.m, w.art])], kosten: [s(W, w => w.pl || 0), s(lok, l => l.kosten[0]) + s(W, w => w.kosten[0]), s(lok, l => l.kosten[1]) + s(W, w => w.kosten[1])], kom: Math.min(.12, s(W, w => w.kom || 0)), pendel: !!W[W.length - 1].steuer, folge: m[2], loks: L };
+    wagen: [...lok.map(l => l.len), ...W.map(w => w.len)], teile: [...lok.map(l => [l.m, 2]), ...W.map((w, i) => [w.m, w.arten ? w.arten[i % w.arten.length] : w.art])], kosten: [s(W, w => w.pl || 0), s(lok, l => l.kosten[0]) + s(W, w => w.kosten[0]), s(lok, l => l.kosten[1]) + s(W, w => w.kosten[1])], kom: Math.min(.12, s(W, w => w.kom || 0)), pendel: !!W[W.length - 1].steuer, folge: m[2], loks: L };
   if (gut) T.fracht = s(W, w => w.last); T.umsetzen = !T.pendel && !gut ? 1 : 0; T.text = T.umsetzen ? 'Ohne Steuerwagen muss die Lok am Ende umsetzen, das kostet 4 Minuten.' : gut ? 'Eigener Güterzug.' : 'Pendelzug mit Steuerwagen, wendet ohne Umsetzen.';
   return typFertig(id, T);
 }

@@ -8,7 +8,7 @@ Es gibt keinen Build-Schritt. Im Ordner einen einfachen Webserver starten und di
 
     python3 -m http.server 8000
 
-Dann http://localhost:8000 aufrufen. Three.js 0.160 liegt bei (MIT-Lizenz), nur die Schrift Inter kommt aus dem Internet.
+Dann http://localhost:8000 aufrufen. Three.js 0.160 liegt bei (MIT-Lizenz), die Schrift Inter ebenso. Das Spiel lädt nichts von fremden Servern; eine Sicherheitsregel in `index.html` verbietet dem Browser fremden Code.
 
 ## Als App
 
@@ -25,9 +25,15 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 | `geld.js`, `markt.js`, `strom.js` | Kosten, Aufträge, Bahnstrom |
 | `story.js`, `lehre.js`, `welt-daten.js` | Kapitel, Anleitung, Landkarte |
 | `welt.js`, `welt2.js`, `natur*.js`, `himmel.js` | 3D-Darstellung und Landschaft |
-| `zuege.js`, `koepfe.js`, `fahrzeuge.js`, `lastwagen.js` | Modelle der Züge und Strassenfahrzeuge |
+| `zuege.js`, `koepfe.js`, `gueterwagen.js`, `fahrzeuge.js`, `lastwagen.js` | Modelle der Züge, Güterwagen und Strassenfahrzeuge |
 | `strassen.js`, `strassenbild.js` | Strassennetz und Darstellung |
 | `app.js`, `sw.js`, `manifest.webmanifest` | Installation als App, Offline-Speicher, Updates |
 | `style.css` | Gestaltung, inklusive Handy hoch und quer |
 
-Stand: Prototyp 22
+## Rechte
+
+© 2026 beim Inhaber dieses Repositorys. Alle Rechte vorbehalten. Der Quelltext ist zum Anschauen öffentlich, daraus entsteht keine Erlaubnis, das Spiel oder Teile davon weiterzuverbreiten oder zu verändern.
+
+Ausgenommen sind die beiliegenden Fremdteile mit eigener Lizenz: Three.js (`three.min.js`, MIT) und die Schrift Inter (`inter.woff2`, SIL Open Font License, siehe `inter-LIZENZ.txt`).
+
+Stand: Prototyp 23

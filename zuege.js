@@ -44,7 +44,7 @@ const VORBILD = (() => {
 })();
 const Rollmaterial = {
   wagen(m, art, l) {
-    const key = m + art; if (this.wm.has(key)) return this.wm.get(key); const r = VORBILD.quer[m] ? this.fahrzeug(m, art, l) : m === 'gut' ? this.gueter(art) : this.kasten(m, art === 7 || art === 8 ? 0 : art); this.wm.set(key, r); return r;
+    const key = m + art + (m === 'gut' ? '_' + l : ''); if (this.wm.has(key)) return this.wm.get(key); const r = VORBILD.quer[m] ? this.fahrzeug(m, art, l) : m === 'gut' ? this.gueter(art, l) : this.kasten(m, art === 7 || art === 8 ? 0 : art); this.wm.set(key, r); return r;
   },
   seitenbild(m, art, L) { // kleine Seitenansicht ohne 3D-Aufbau
     const key = m + art; this.sb ||= new Map(); if (this.sb.has(key)) return this.sb.get(key); const v = VORBILD.quer[m]; let c;
@@ -56,8 +56,8 @@ const Rollmaterial = {
   zugBild(T, b = 640, h = 46) { // die ganze Reihung von der Seite
     const R = VORBILD.reihe(T), L = T.len, D = 2; return leinwand(b * D, h * D, (x, w, H) => { const k = Math.min(w / L, H / 5.1), y0 = H - 2 * D; let a = 0; x.clearRect(0, 0, w, H); x.fillStyle = '#8c8f8d'; x.fillRect(0, y0, L * k, 1.2 * D);
       for (const { m, art, l, r } of R) { const W = (l - .5) * k, X = (a + .25) * k; a += l; x.save(); if (!r && (art === 1 || art === 2)) { x.translate(2 * X + W, 0); x.scale(-1, 1); }
-        if (m === 'gut') { x.fillStyle = '#3f4346'; x.fillRect(X, y0 - 1.4 * k, W, .45 * k); const f = { 3: ['#2f6f8f'], 31: ['#b5482f', '#d9a441'], 32: ['#5b7f58', '#8a949b'], 4: ['#c9cdcf'], 5: ['#9aa3a6'], 6: ['#7a5a42'] }[art] || ['#888'], hh = art === 6 ? 1.7 : 2.7; f.forEach((q, i) => { x.fillStyle = q; const B = W / f.length; if (art === 4) { x.beginPath(); x.roundRect(X + .03 * W, y0 - 4.1 * k, W * .94, 2.7 * k, 1.2 * k); x.fill(); } else x.fillRect(X + i * B + .02 * W, y0 - (1.35 + hh) * k, B - .04 * W, hh * k); }); if (art === 6) { x.fillStyle = '#9b8f7e'; x.beginPath(); x.moveTo(X + .06 * W, y0 - 3 * k); x.lineTo(X + .3 * W, y0 - 3.7 * k); x.lineTo(X + .7 * W, y0 - 3.7 * k); x.lineTo(X + .94 * W, y0 - 3 * k); x.fill(); } }
-        else { const i = this.seitenbild(m, art, l), v = VORBILD.quer[m], hoch = v ? v.q[v.q.length - 1][1] : 3.95; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, i.height * .13, i.width, i.height * .86, X, y0 - hoch * k, W, (hoch - .5) * k); }
+        if (m === 'gut') { const i = this.gutBild(art, l); x.imageSmoothingQuality = 'high'; x.drawImage(i, X - .2 * k, y0 - 4.8 * k, l * k, 4.8 * k); x.restore(); continue; }
+        { const i = this.seitenbild(m, art, l), v = VORBILD.quer[m], hoch = v ? v.q[v.q.length - 1][1] : 3.95; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, i.height * .13, i.width, i.height * .86, X, y0 - hoch * k, W, (hoch - .5) * k); }
         x.fillStyle = '#1f2225'; const q = art === 2 ? m === 're620' ? [.18, .5, .82] : [.24, .76] : [.14, .86]; for (const p of q) for (const d of [-1.2, 1.2]) { x.beginPath(); x.arc(X + W * p + d * k, y0 - .46 * k, .46 * k, 0, 7); x.fill(); } x.restore(); } });
   },
   drehgestell(g, x, L, m, f = '#2b2e32') {

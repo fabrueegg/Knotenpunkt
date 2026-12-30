@@ -3,7 +3,7 @@
 'use strict';
 const EINZUG = 1100, EINZUG_G = 900, UMSTEIGEN = 4; // Meter, Meter, Minuten
 const TARIF = { km: .11, grund: 1.1, betrieb: 1.4, unterhalt: 1.6, fracht: 2.6 }; // Franken je km und je Einstieg, Zuschlag für Personal
-const LADEGUT = { c: ['container', 'pakete'], k: ['zement'], h: ['holz', 'pakete'], o: ['kies', 'schotter'] };
+const LADEGUT = { c: ['container', 'pakete'], k: ['zement'], h: ['holz', 'pakete'], o: ['kies', 'schotter'], q: ['kies', 'schotter'], u: ['kies', 'schotter'], w: ['holz'], g: ['zement'] };
 function ladung(T, ware) { // Tonnen einer Ware, die dieser Zug fasst
   if (!T.fracht) return 0; if (T.folge) return [...T.folge].reduce((s, c) => s + (LADEGUT[c]?.includes(ware) ? WAGEN[c].last : 0), 0); return T.id === 'container' ? (ware === 'container' || ware === 'pakete' || ware === 'holz' ? T.fracht : 0) : T.fracht;
 }
