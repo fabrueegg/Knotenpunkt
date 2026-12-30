@@ -2,7 +2,10 @@
 'use strict';
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const cv = $('c'), W = new Welt(cv);
+const cv = $('c'); let W = { k: {}, w: 0, abschnitte() {} }, rollt = false; // Platzhalter, bis das erste Spiel gewählt ist: so ist das Menü sofort da
+function weltStart() { if (!(W instanceof Welt)) W = new Welt(cv); }
+function mitLaden(fn, still) { // Ladeanzeige zuerst zeichnen, dann bauen, nach dem ersten Bild wieder weg
+  const e = $('laden'); if (!still) e.hidden = false; requestAnimationFrame(() => setTimeout(() => { try { weltStart(); fn(); } finally { if (g && !rollt) { rollt = true; requestAnimationFrame(bild); } requestAnimationFrame(() => requestAnimationFrame(() => { e.hidden = true; })); } })); }
 let g, sz = 'demo', tempo = 5, tool = 'wahl', start = null, wahl = null, folgen = false, undo = [], redo = [], tab = 'linien', offen = null, waehlt = false, geschafft = false, menu = true, maus = null, zeigStr = true;
 const opt = { spur: 1, gl: 2, len: 260, modus: 'auto', dz: 0, g: 27, sig: 'K', sw: 'hand', da: 1, art: 'P', wi: 360, ri: 1, form: 'frei', ab: 8, en: 'w', pm: 'neu', bm: 'neu', kante: 'm', vers: 0, dv: 'frei', st: 'uw', br: 0, ks: 0, zf: 1, sm: 'neu', sa: 1, sq: 'a', sf: 'frei' };
 let rat = [], fehler = [], sigE = null, sigP = null, lehr = -1, lehrAus = false, lehrM = 0;
@@ -546,7 +549,7 @@ function storyZiele() {
 }
 $('ziele').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !g.story) return; if (b.dataset.auf) { aufg = +b.dataset.auf; ziele(); } if (b.dataset.st === 'alle') ZE.auf('auf'); if (b.dataset.st === 'zeig') { const m = KAPITEL[g.story.kap]?.M[aufg]; if (m) ZE.zeigAuf(m); } });
 const hinC = (x, y, d) => { folgen = false; ziel = null; Object.assign(W.k, { x, y, d: d || Math.min(W.k.d, 1400), f: null }); W.bild(g.netz); const c = tipp ? zentrum() : null; if (c) { W.k.x += x - c.x; W.k.y += y - c.y; } hover(); };
-const ZE = Zentrale({ get g() { return g; }, W, komp: { liste: () => { if (!ZE_L) try { ZE_L = JSON.parse(speicher.get('komp')) || []; } catch { ZE_L = []; } return ZE_L; }, merke: L => { if (!g.story) { ZE_L = L; speicher.set('komp', JSON.stringify(L)); } panel(); } }, hin: (x, y) => hinC(x, y), neu: () => { g.bereinigen(); geaendert(); },
+const ZE = Zentrale({ get g() { return g; }, get W() { return W; }, komp: { liste: () => { if (!ZE_L) try { ZE_L = JSON.parse(speicher.get('komp')) || []; } catch { ZE_L = []; } return ZE_L; }, merke: L => { if (!g.story) { ZE_L = L; speicher.set('komp', JSON.stringify(L)); } panel(); } }, hin: (x, y) => hinC(x, y), neu: () => { g.bereinigen(); geaendert(); },
   zeig: m => { if (m.opt) Object.assign(opt, m.opt); if (m.tool) werkzeug(m.tool); if (m.ort) { const o = Lage.ort(m.ort); hinC(o.x, o.y, 1100); } if (schmal()) $('ziele').classList.add('klein'); optionen(); ziele(); hover(); },
   setz: (id, typ) => { const L = g.linien.find(l => l.id === id); if (!L) return true; merke(); L.typ = typ; linieNeu(L); if (L.fehler) { toast(L.fehler); return false; } toast(`${L.name} fährt jetzt mit ${typVon(typ).kurz}`); return true; } }); let ZE_L = null;
 $('bKarte').onclick = () => ZE.offen ? ZE.zu() : ZE.auf('karte');
@@ -583,11 +586,12 @@ function zeigMenu(an) {
   if (an) { $('info').hidden = true; $('ziele').hidden = true; $('tip').hidden = true;
     const alt = storyStand(), im = laeuft && g.story; frisch = false;
     $('mliste').innerHTML = (laeuft ? '<button class="haupt" data-s="">Weiterspielen</button>' : '') + (alt && !im ? `<button class="${laeuft ? '' : 'haupt'}" data-s="weiter">Story fortsetzen<em>Kapitel ${Math.min(KAPITEL.length, alt.b.story.kap + 1)}, Stufe ${alt.b.story.stufe}</em><span>Die Aarebahn wartet auf dich.</span></button>` : '') + `<button class="${laeuft || alt ? '' : 'haupt'}" data-s="story">${alt ? 'Story neu beginnen' : 'Storymodus'}<em>8 Kapitel</em><span>Bringe eine stillgelegte Bahn zurück: offene Karte mit 16 Orten, Konzessionen, neuen Zügen und Aufträgen.</span></button>` + `<button data-s="s1">Erste Fahrt<em>${ok.includes('s1') ? 'Geschafft' : SZENEN.s1.stufe}</em><span>${SZENEN.s1.kurz}</span></button>` + ['s2', 's5', 's6', 's3', 's4'].map(k => `<button data-s="${k}">${SZENEN[k].name}<em>${ok.includes(k) ? 'Geschafft' : SZENEN[k].stufe}</em><span>${SZENEN[k].kurz}</span></button>`).join('') + '<button data-s="demo">Sandbox mit fertigem Netz<span>Bergbahn, Güterverkehr und Hauptlinie sind schon unterwegs. Umbauen erlaubt.</span></button><button data-s="leer">Leere Sandbox<span>Tal mit See zwischen Bergen, keine Vorgaben.</span></button>';
-  } else { laeuft = true; panel(); ziele(); info(); if (schmal()) $('panel').classList.add('zu'); hover(); }
+  } else { laeuft = true; $('menu').classList.remove('leer'); panel(); ziele(); info(); if (schmal()) $('panel').classList.add('zu'); hover(); }
 }
 let frisch = false; const storyStand = () => { try { const s = JSON.parse(speicher.get('story')); return s?.b?.story ? s : null; } catch { return null; } }, stand = () => { if (g.story) speicher.set('story', JSON.stringify(sichern())); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && laeuft) stand(); });
-$('mliste').onclick = e => { const b = e.target.closest('button'); if (!b) return; const s = b.dataset.s; if (s === 'story' && storyStand() && !frisch) { frisch = true; b.classList.add('warnt'); b.querySelector('span').textContent = 'Der bisherige Spielstand wird überschrieben. Nochmals tippen zum Bestätigen.'; return; } if (s === 'weiter') { const a = storyStand(); try { lade('story', a); werkzeug('wahl'); setTempo(5); zeigMenu(false); } catch { toast('Dieser Spielstand lässt sich nicht laden'); } return; } if (s) { if (s !== 'demo' || laeuft) lade(s); if (s === 'story') $('ziele').classList.toggle('klein', false); werkzeug('wahl'); setTempo(s === 'demo' ? 5 : 5); if (s === 'demo') Object.assign(W.k, START); } zeigMenu(false); };
+$('mliste').onclick = e => { const b = e.target.closest('button'); if (!b) return; const s = b.dataset.s; if (s === 'story' && storyStand() && !frisch) { frisch = true; b.classList.add('warnt'); b.querySelector('span').textContent = 'Der bisherige Spielstand wird überschrieben. Nochmals tippen zum Bestätigen.'; return; } if (!s) return zeigMenu(false); if (s === 'demo' && g && !laeuft) { werkzeug('wahl'); setTempo(5); Object.assign(W.k, START); return zeigMenu(false); }
+  mitLaden(() => { if (s === 'weiter') { const a = storyStand(); try { lade('story', a); werkzeug('wahl'); setTempo(5); zeigMenu(false); } catch { toast('Dieser Spielstand lässt sich nicht laden'); } return; } if (s === 'demo' && !g) demo(); else lade(s); if (s === 'story') $('ziele').classList.toggle('klein', false); werkzeug('wahl'); setTempo(5); if (s === 'demo') Object.assign(W.k, START); zeigMenu(false); }); };
 // Quer wandern Geld und Strom in die Kopfzeile, damit die Karte frei bleibt
 const kopf = matchMedia('(max-height:500px)'), umbau = () => { for (const i of ['kasse', 'energie']) kopf.matches ? $('top').insertBefore($(i), $('bKarte')) : $('ausgabe').before($(i)); kw = ''; }; kopf.addEventListener('change', umbau); umbau();
 if (document.fullscreenEnabled && MOBIL) {
@@ -598,10 +602,10 @@ if (document.fullscreenEnabled && MOBIL) {
 $('tKurz').onclick = () => { const V = [0, 1, 5, 20, 60]; setTempo(V[(V.indexOf(tempo) + 1) % 5]); };
 $('bMenu').onclick = () => zeigMenu(true);
 const sm = t => $('sMsg').textContent = t;
-$('bSave').onclick = () => sm(speicher.set('stand', JSON.stringify(sichern())) ? 'Gespeichert, samt allen Zügen.' : 'Der Browser lässt hier kein Speichern zu. Nutze den Text.');
-const ladeText = t => { try { const s = JSON.parse(t); lade(s.sz, s); werkzeug('wahl'); zeigMenu(false); toast('Spielstand geladen'); } catch { sm(t ? 'Dieser Text ist kein gültiger Spielstand.' : 'Kein Spielstand gefunden.'); } };
+$('bSave').onclick = () => sm(!g ? 'Starte zuerst ein Spiel.' : speicher.set('stand', JSON.stringify(sichern())) ? 'Gespeichert, samt allen Zügen.' : 'Der Browser lässt hier kein Speichern zu. Nutze den Text.');
+const ladeText = t => { if (!t) return sm('Hier ist noch nichts gespeichert.'); let s; try { s = JSON.parse(t); if (!SZENEN[s?.sz]) throw 0; } catch { return sm('Dieser Text ist kein gültiger Spielstand.'); } mitLaden(() => { try { lade(s.sz, s); werkzeug('wahl'); zeigMenu(false); toast('Spielstand geladen'); } catch { sm('Dieser Text ist kein gültiger Spielstand.'); } }); };
 $('bLoad').onclick = () => ladeText(speicher.get('stand')); $('bImp').onclick = () => ladeText($('code').value);
-$('bExp').onclick = async () => { $('code').value = JSON.stringify(sichern()); try { await navigator.clipboard.writeText($('code').value); sm('In die Zwischenablage kopiert.'); } catch { $('code').select(); sm('Text ist markiert, bitte selbst kopieren.'); } };
+$('bExp').onclick = async () => { if (!g) return sm('Starte zuerst ein Spiel.'); $('code').value = JSON.stringify(sichern()); try { await navigator.clipboard.writeText($('code').value); sm('In die Zwischenablage kopiert.'); } catch { $('code').select(); sm('Text ist markiert, bitte selbst kopieren.'); } };
 function tafel() { const T = $('tafel'); T.textContent = ''; for (const [k, h, v, n] of [['H', 0, null, 'Halt'], ['H', 1, null, 'Freie Fahrt'], ['H', 40, null, 'Fahrt mit 40'], ['H', 60, null, 'Fahrt mit 60'], ['H', 90, null, 'Fahrt mit 90'], ['V', null, 'W', 'Warnung'], ['V', null, 1, 'Frei erwarten'], ['V', null, 40, '40 erwarten'], ['V', null, 60, '60 erwarten'], ['V', null, 90, '90 erwarten']]) { const d = document.createElement('div'); d.append(malSignal(k, { h, v }), n); T.append(d); } }
 $('sysN').onchange = e => { SYS = e.target.checked ? 'N' : 'L'; speicher.set('sys', SYS); tafel(); };
 
@@ -616,7 +620,7 @@ function wetterTakt() {
   $('vorher').innerHTML = '<ol>' + V.map((v, i) => `<li><b>${i ? Math.round(v.t / 3600) % 24 + ' h' : 'Jetzt'}</b>${wBild(i ? v.art : w.art, istNacht(v.t + 5400))}<span>${Math.round(i ? v.temp : w.temp)}°</span></li>`).join('') + `</ol><p>${nass ? 'Bei Regen und Schnee bremsen die Züge etwas länger. Plane Reserve ein.' : 'Kein Einfluss auf die Fahrzeiten erwartet.'}</p>`;
 }
 $('wetter').onclick = () => { if (sandkasten()) { $('sed').hidden = !$('sed').hidden; $('wetter').setAttribute('aria-expanded', !$('sed').hidden); return sed(); } const v = $('vorher'); v.hidden = !v.hidden; $('wetter').setAttribute('aria-expanded', !v.hidden); wVorK = ''; wetterTakt(); }; $('vorher').onclick = () => { $('vorher').hidden = true; $('wetter').setAttribute('aria-expanded', false); };
-for (const [i, k] of [['opNacht', 'nacht'], ['opWetter', 'wetter']]) { $(i).checked = speicher.get(k) !== '0'; $(i).onchange = e => { speicher.set(k, e.target.checked ? '1' : '0'); g.klimaSetzen(klimaWahl()); }; }
+for (const [i, k] of [['opNacht', 'nacht'], ['opWetter', 'wetter']]) { $(i).checked = speicher.get(k) !== '0'; $(i).onchange = e => { speicher.set(k, e.target.checked ? '1' : '0'); g?.klimaSetzen(klimaWahl()); }; }
 
 /* ---------- Zeit und Wetter einstellen, nur in der Sandbox ---------- */
 const edNeu = () => g.ed ||= { h: null, art: '', kraft: 1, temp: 15, liegt: 0, andrang: 1 };
@@ -651,11 +655,11 @@ function bild(ts) {
     { const S = g.sl, e = $('energie'); e.hidden = menu || !g.strom; if (g.strom) { const b = S.voll ? S.fluss : S.prod - S.verbr, m = (b < -.05 ? '−' : '+') + mwText(Math.abs(b)); const t = S.voll ? `${mwhText(S.inh)}<small>${m}</small>` : `${m}`; if (e.dataset.t !== t) { e.dataset.t = t; e.lastElementChild.innerHTML = t; } e.classList.toggle('minus', S.knapp || S.ohne > .5); } } const S = g.stat; $('quote').textContent = S.an ? `${Math.round(100 * S.puenkt / S.an)} % pünktlich, ${zugText()}${S.fracht ? `, ${S.fracht} t geliefert` : ''}` : zugText(); if (!menu) { info(); ziele(); if (tab === 'bild' && !$('panel').classList.contains('zu')) bildfahrplan(); if (tab === 'meld' && !$('panel').classList.contains('zu')) panel(); if (tab === 'geld' && !$('panel').classList.contains('zu') && (gt = (gt + 1) % 4) === 0 && !P.size) finanzen(); if (tab === 'strom' && !$('panel').classList.contains('zu') && (gt = (gt + 1) % 4) === 0 && !P.size) panel(); if (tool === 'strom' && g.netz.ver !== svv) { svv = g.netz.ver; bloeckeZeigen(); } } }
 }
 function los(d) {
-  SYS = speicher.get('sys') === 'N' ? 'N' : 'L'; $('sysN').checked = SYS === 'N'; tafel(); lade('demo'); Object.assign(W.k, START);
-  for (let i = 0; i < 1500; i++) g.schritt(.5); setTempo(5); zeigMenu(true);
-  if (d?.s) try { lade(d.s.sz, d.s); zeigMenu(false); } catch {}
-  requestAnimationFrame(bild);
+  SYS = speicher.get('sys') === 'N' ? 'N' : 'L'; $('sysN').checked = SYS === 'N'; zeigMenu(true); setTempo(5);
+  if (d?.s) return mitLaden(() => { try { lade(d.s.sz, d.s); zeigMenu(false); } catch { demo(); } });
+  setTimeout(() => { tafel(); if (!g) MOBIL || schmal() ? weltStart() : mitLaden(() => { if (!g) { demo(); zeigMenu(true); } }, true); }, 250); // am Handy verdeckt das Menü die Landschaft, darum nur vorbereiten
 }
+function demo() { lade('demo'); Object.assign(W.k, START); for (let i = 0; i < 1500; i++) g.schritt(.5); $('menu').classList.remove('leer'); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => laeuft ? { s: sichern() } : {}); hot?.ready ? hot.ready(los) : los(hot?.data ?? {});
-window.K = { ZE, lade, geaendert, sichern, ansage, zentrum, marke: () => { const M = lehrMarken(), m = M[(lehrM + M.length * 9 - 1) % M.length]; return m && W.schirm(m.x, m.y, m.z); }, get g() { return g; }, W, klick, werkzeug, opt, setTempo, get start() { return start; } };
+window.K = { ZE, lade: (...a) => { weltStart(); lade(...a); if (!rollt) { rollt = true; requestAnimationFrame(bild); } }, geaendert, sichern, ansage, zentrum, marke: () => { const M = lehrMarken(), m = M[(lehrM + M.length * 9 - 1) % M.length]; return m && W.schirm(m.x, m.y, m.z); }, get g() { return g; }, get W() { return W; }, klick, werkzeug, opt, setTempo, get start() { return start; } };
 }

@@ -30,4 +30,4 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 | `app.js`, `sw.js`, `manifest.webmanifest` | Installation als App, Offline-Speicher, Updates |
 | `style.css` | Gestaltung, inklusive Handy hoch und quer |
 
-Stand: Prototyp 21
+Stand: Prototyp 22

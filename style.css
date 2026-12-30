@@ -216,3 +216,6 @@ button,#top,#tools,#opt{user-select:none;-webkit-user-select:none;touch-action:m
  #kasse,body:not(.mitP) #kasse{top:calc(58px + var(--st))}#energie,body:not(.mitP) #energie{top:calc(107px + var(--st))}#ausgabe,body:not(.mitP) #ausgabe{top:calc(106px + var(--st))}body.strom #ausgabe{top:calc(152px + var(--st))!important}
  #ziele{top:calc(58px + var(--st))}#vorher,#sed{top:calc(56px + var(--st))}
 }
+
+#laden{position:fixed;inset:0;z-index:20;display:grid;place-content:center;background:var(--blau);color:#fff;font-size:20px;font-weight:600}#laden[hidden]{display:none}#laden p{margin:0;padding-top:46px;background:repeating-linear-gradient(90deg,var(--gelb) 0 10px,#0000 10px 26px) 0 12px/100% 18px no-repeat,linear-gradient(#fff,#fff) 0 16px/100% 3px no-repeat,linear-gradient(#fff,#fff) 0 24px/100% 3px no-repeat}
+#menu.leer{background:var(--blau)}
