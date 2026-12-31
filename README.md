@@ -36,4 +36,4 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 
 Ausgenommen sind die beiliegenden Fremdteile mit eigener Lizenz: Three.js (`three.min.js`, MIT) und die Schrift Inter (`inter.woff2`, SIL Open Font License, siehe `inter-LIZENZ.txt`).
 
-Stand: Prototyp 24
+Stand: Prototyp 25
