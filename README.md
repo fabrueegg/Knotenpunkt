@@ -22,6 +22,7 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 | --- | --- |
 | `spiel.js` | Bedienung, Werkzeuge, Baumenü, Spielschleife |
 | `sim.js`, `signale.js`, `depot.js` | Gleisnetz, Zugfahrten, Signale, Depots |
+| `vorplatz.js` | Rund um den Bahnhof: Abgänge zur Unterführung, Veloständer, Parkplatz mit Zufahrt |
 | `testland.js` | Testlandschaft der Sandbox mit fertigem Netz |
 | `testland-stand.js` | Fertiger Startstand dazu, erzeugt von `stand.cjs` |
 | `stand.cjs` | Erzeugt den Startstand neu: `node stand.cjs`, nötig nach Änderungen an Netz oder Simulation |
@@ -42,4 +43,4 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 
 Ausgenommen sind die beiliegenden Fremdteile mit eigener Lizenz: Three.js (`three.min.js`, MIT) und die Schrift Inter (`inter.woff2`, SIL Open Font License, siehe `inter-LIZENZ.txt`).
 
-Stand: Prototyp 33
+Stand: Prototyp 34

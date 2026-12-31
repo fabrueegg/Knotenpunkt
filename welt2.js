@@ -84,22 +84,22 @@ const Welt2 = {
     this.uebergaenge(N, add, put);
   },
   wegeBau(N, W, kn, kreisel, add, put) { // eine Gruppe von Strassen
-    const F = [new Geo(), new Geo(), new Geo(), new Geo()], rand = new Geo(), deckel = new Geo();
+    const F = [new Geo(), new Geo(), new Geo(), new Geo()], rand = new Geo(), deckel = new Geo(), hang = new Hang();
     for (const w of W) {
-      const g = F[w.haupt ? 3 : w.art], b = w.b, P = this.zuschnitt(w); let re = [], l = [], r = [], gl = [], wa = []; const grabenZu = () => { if (wa.length > 1) this.unterfuehrung(N, wa, b, rand, deckel); wa = []; }; const fertig = () => { g.streifen(re); rand.streifen(l); rand.streifen(r); re = []; l = []; r = []; }, gFertig = () => { this.strassenBruecke(gl, b, rand, N); gl = []; };
+      const g = F[w.haupt ? 3 : w.art], b = w.b, P = this.zuschnitt(w); let re = [], l = [], r = [], gl = [], wa = []; const grabenZu = () => { if (wa.length > 1) this.unterfuehrung(N, wa, b, rand, deckel); wa = []; }; const fertig = () => { g.streifen(re); hang.streifen(l); hang.streifen(r); re = []; l = []; r = []; }, gFertig = () => { this.strassenBruecke(gl, b, rand, N); gl = []; };
       P.forEach((p, i) => {
         if (p.weg) { fertig(); gFertig(); grabenZu(); return; }
         const v = p.s / 12, q = (o, y, u, W) => g.v(p.x + p.nx * o, p.z + y, p.y + p.ny * o, u, v, '#fff', p.nx * W, p.ny * W); re.push([q(-b, 0, 0, -b), q(0, .05, .5, 0), q(b, 0, 1, b)]);
         const R = (o, y, f) => rand.v(p.x + p.nx * o, y, p.y + p.ny * o, 0, 0, f); if (p.br) gl.push(p); else gFertig(); const hohl = p => p.br || p.bb;
-        const damm = (p, kappe) => { for (const [k, G] of [[-1, l], [1, r]]) { const R = (o, y, f) => rand.v(p.x + p.nx * o, y, p.y + p.ny * o, 0, 0, f); let o = b + .7, H = N.H(p.x + p.nx * k * o, p.y + p.ny * k * o); for (let j = 0; j < 2; j++) { o = Math.min(b + 13, b + .7 + Math.max(0, p.z - H) * 1.35); H = N.H(p.x + p.nx * k * o, p.y + p.ny * k * o); } const y = Math.min(H - .25, p.z - .1); G.push([R(k * b, p.z - .02, '#8d8a72'), R(k * (b + .5), p.z - .08, '#86955a'), R(k * o, y, '#82985a')]); if (kappe) { const h = N.H(p.x + p.nx * k * b, p.y + p.ny * k * b) - .5; rand.quad(R(k * b, p.z - .05, '#86955a'), R(k * b, h, '#7b9155'), R(k * o, y, '#82985a'), R(k * b, p.z - .05, '#86955a')); } } }, vor = P[i - 1];
-        if (p.tief) { if (!wa.length && vor && !vor.weg) wa.push(vor); wa.push(p); rand.streifen(l); rand.streifen(r); l = []; r = []; return; } if (wa.length) { wa.push(p); grabenZu(); }
-        if (!hohl(p)) { if (vor && hohl(vor)) damm(vor, true); damm(p); } else { if (vor && !hohl(vor)) damm(p, true); rand.streifen(l); rand.streifen(r); l = []; r = []; }
+        const damm = (p, kappe) => { for (const [k, G] of [[-1, l], [1, r]]) { const R = (o, y) => hang.pkt(p.x + p.nx * o, y, p.y + p.ny * o); let o = b + .7, H = N.H(p.x + p.nx * k * o, p.y + p.ny * k * o); for (let j = 0; j < 2; j++) { o = Math.min(b + 13, b + .7 + Math.max(0, p.z - H) * 1.45); H = N.H(p.x + p.nx * k * o, p.y + p.ny * k * o); } const y = Math.min(H - .25, p.z - .1); G.push([R(k * b, p.z - .02), R(k * (b + .5), p.z - .08), R(k * o, y)]); if (kappe) { const h = N.H(p.x + p.nx * k * b, p.y + p.ny * k * b) - .5, K = (o, y, f) => rand.v(p.x + p.nx * o, y, p.y + p.ny * o, 0, 0, f); rand.quad(K(k * b, p.z - .05, '#86955a'), K(k * b, h, '#7b9155'), K(k * o, y, '#82985a'), K(k * b, p.z - .05, '#86955a')); } } }, vor = P[i - 1];
+        if (p.tief) { if (!wa.length && vor && !vor.weg) wa.push(vor); wa.push(p); hang.streifen(l); hang.streifen(r); l = []; r = []; return; } if (wa.length) { wa.push(p); grabenZu(); }
+        if (!hohl(p)) { if (vor && hohl(vor)) damm(vor, true); damm(p); } else { if (vor && !hohl(vor)) damm(p, true); hang.streifen(l); hang.streifen(r); l = []; r = []; }
       }); fertig(); gFertig(); grabenZu();
       for (const k of w.L) if (k.art === 'u') for (const t of k.T) { const l = (2 * b + 1.4) / t.w + .8, c = Math.cos(t.ra), q = Math.sin(t.ra); put(t.x, t.z - 1.12, t.y, t.ra, l, 1.04, 7.6, '#bdbcb5'); for (const o of [-3.7, 3.7]) { put(t.x - q * o, t.z - .35, t.y + c * o, t.ra, l, .7, .35, '#d8d7d0'); put(t.x - q * o, t.z + .55, t.y + c * o, t.ra, l, .06, .06, '#4f5a61'); for (let u = -l / 2; u <= l / 2 + .1; u += l / 4) put(t.x - q * o + c * u, t.z + .25, t.y + c * o + q * u, t.ra, .07, .7, .07, '#4f5a61'); } }
     }
     this.strassenBild(N, add, rand, W, kn, kreisel);
     if (deckel.p.length) { const d = deckel.bau(); add(new THREE.Mesh(d, this.mD1), -9); add(new THREE.Mesh(d, this.mD2), -8); }
-    F.forEach((g, i) => { if (g.p.length) { const m = add(new THREE.Mesh(g.bau(), this.mStr[i]), -4); m.receiveShadow = true; } }); if (rand.p.length) { const m = add(new THREE.Mesh(rand.bau(), this.mRand)); m.receiveShadow = true; }
+    F.forEach((g, i) => { if (g.p.length) { const m = add(new THREE.Mesh(g.bau(), this.mStr[i]), -4); m.receiveShadow = true; } }); if (rand.p.length) { const m = add(new THREE.Mesh(rand.bau(), this.mRand)); m.receiveShadow = true; } if (hang.p.length) add(new THREE.Mesh(hang.bau(), this.bodenStoff())).receiveShadow = true;
   },
   uebergaenge(N, add, put) {
     const S = this.str; // Bahnübergänge: Gummiplatten, Pfosten, Andreaskreuze; Bäume und Blinklichter beweglich
