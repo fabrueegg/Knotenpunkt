@@ -13,7 +13,7 @@ const r2 = x => Math.round(x * 100) / 100;
 
 class Netz {
   constructor() { this.nodes = new Map(); this.edges = new Map(); this.signals = new Map(); this.stations = new Map(); this.stops = new Map(); this.strom = new Map(); this.ltg = new Map(); this.strNeu(); this.ver = 0; this.nid = 1; this.see = null; this.vz = null; this.onSplit = null; this.setGelaende(null); this.rebuild(); }
-  setGelaende(p) { this.gel = new Gelaende(p); this.see = p?.see || null; this.planSig = null; }
+  setGelaende(p) { this.gel = new Gelaende(p); this.see = p?.see || null; const o = typeof p?.ort === 'string' && Object.hasOwn(ORTSKARTEN, p.ort) ? ORTSKARTEN[p.ort] : null; if (o || this.ortK) this.orte = o; this.ortK = !!o; this.planSig = null; }
   H(x, y) { return this.gel.h(x, y); }
   grundZ(x, y) { return this.vz ?? Math.max(this.H(x, y) + KOFFER, (this.seeZ(x, y) ?? -104) + 5); }
   id() { return this.nid++; }
@@ -351,6 +351,7 @@ class Betrieb {
     for (let w = 0; i < z.path.length; i++) { const p = z.path[i], e = N.edges.get(p.e); if (!e) return null; if (e.halte.length) { for (const u of this.zuege) { if (u === z) continue; const o = this.belegt(u, this.heck(u), u.auth).iv.find(o => o.e === p.e); if (!o) continue; const endet = u.idx >= u.plan.length - 1 && !(u.steht && (u.wartet || this.dep().length)); if (!endet && (o.d === -p.d ? !u.wendet : u.wendet || u.steht && u.gegen === p.d)) return u; } return null; } if ((w += p.len) > 2500) return null; }
     return null;
   }
+  dahinter(u, z) { const B = this.belegt(z, this.heck(z), z.auth).iv; return u.path.some(q => q.o + q.len > u.auth + .01 && B.some(i => i.e === q.e && i.d === q.d)); } // steht z dem Zug u im Weg? Dann bringt Warten auf u nichts
   gegenzug(z, c1) { // Fahrrichtungsblock: bis zur nächsten Weiche darf niemand entgegenkommen
     const N = this.netz, zone = [];
     for (const p of z.path) {
@@ -360,7 +361,7 @@ class Betrieb {
       for (const u of this.zuege) {
         if (u === z) continue;
         if (this.belegt(u, this.heck(u), u.auth).iv.some(i => i.e === p.e && i.d === -p.d)) return u;
-        if (u.wendet && u.ziel && u.ziel.e === p.e && u.zielC !== null && !(z.zielC !== null && z.ziel?.e === p.e && z.zielC - z.h < u.zielC - u.h)) return u;
+        if (u.wendet && u.ziel && u.ziel.e === p.e && u.zielC !== null && !this.dahinter(u, z) && !(z.zielC !== null && z.ziel?.e === p.e && z.zielC - z.h < u.zielC - u.h)) return u;
       }
     }
     return null;
@@ -701,4 +702,5 @@ function zielTick(g) {
   const h = st('Hinterwil'); if (h && g.netz.halteVon(h.id).length >= 2) { if (g.anVor === undefined) g.anVor = g.stat.an; if (g.stat.an > g.anVor) { g.serie2 = g.stat.serie === 0 ? 0 : (g.serie2 || 0) + g.stat.an - g.anVor; g.anVor = g.stat.an; } }
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, { Betrieb, TYPEN }, require('./story.js'));
+if (typeof module !== 'undefined') { Object.assign(globalThis, { Betrieb, SZENEN, Bau, BERGLAND, depotAnschluss, bergbahn, anlagen }); Object.assign(globalThis, require('./testland.js')); }
 if (typeof module !== 'undefined') module.exports = { Netz, Betrieb, SZENEN, TYPEN, tunnelM, Bau, zielTick, SPUR };
