@@ -20,22 +20,40 @@ const Kacheln = {
     const M = m.instanceMatrix.array, C = m.instanceColor?.array, Z = new Map(); for (let i = 0; i < m.count; i++) { const k = Math.floor(M[i * 16 + 12] / K) * 4096 + Math.floor(M[i * 16 + 14] / K); (Z.get(k) || Z.set(k, []).get(k)).push(i); }
     return [...Z.values()].map(L => { const A = new Float32Array(L.length * 16), B = C && new Float32Array(L.length * 3); L.forEach((i, j) => { for (let c = 0; c < 16; c++) A[j * 16 + c] = M[i * 16 + c]; if (B) for (let c = 0; c < 3; c++) B[j * 3 + c] = C[i * 3 + c]; }); return [new THREE.InstancedBufferAttribute(A, 16), B && new THREE.InstancedBufferAttribute(B, 3), L.length]; });
   },
-  /* ---------- Abschnitte aufbewahren: Strassen, Dörfer und Natur nur neu bauen, wenn sich dort etwas geändert hat ----------
-     Beim Bauen wird mitgeschrieben, welche Gleiszellen abgefragt und welche Listen gefüllt wurden. Geben alle Zellen noch dieselbe Antwort, gilt das alte Ergebnis. */
-  landStand(N) { const g = N.gel.g, a = new Int32Array(g.buffer, g.byteOffset, g.length); let h = 7; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + a[i]) | 0; return this.landH = h + '|' + JSON.stringify([...N.stations.values()].map(s => [s.id, s.x, s.y, s.z, s.a, s.len, s.typ, s.name, s.ks, s.zf, N.vorplatz(s)])); },
-  abschnitt(name, N, refs, listen, put, fn) {
-    const A = this.abC ||= {}, c = A[name], stand = this.str.v + '|' + this.landH, kopie = v => Array.isArray(v) ? v.slice() : v && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, Array.isArray(q) ? q.slice() : q])) : v;
-    if (c && c.stand === stand && refs.length === c.refs.length && refs.every((r, i) => r === c.refs[i]) && [...c.gl].every(([k, r]) => this.gleisZelle(k) === r) && [...c.gz].every(([k, r]) => this.gleisSiegel(k) === r)) {
-      for (const o of c.netze) this.netzG.add(o); for (const [k, v] of c.neu) this[k] = kopie(v); for (const [k, L] of c.dazu) this[k].push(...L); c.box.forEach(q => put(...q)); c.listen.forEach((L, i) => { for (const q of L) Array.prototype.push.call(listen[i], q); }); return true;
-    }
-    if (c) this.abWeg(c); const vor = new Map(Object.keys(this).map(k => [k, [this[k], Array.isArray(this[k]) ? this[k].length : 0]])), n0 = new Set(this.netzG.children), l0 = listen.map(L => L.length), box = [], alt = this.frageLog, log = this.frageLog = { gl: new Map(), gz: new Map() };
-    fn((...q) => { box.push(q); put(...q); }); this.frageLog = alt; const neu = [], dazu = []; for (const k of Object.keys(this)) { if (k === 'frageLog' || k === 'abC') continue; const v = this[k], w = vor.get(k); if (!w || w[0] !== v) neu.push([k, kopie(v)]); else if (Array.isArray(v) && v.length > w[1]) dazu.push([k, v.slice(w[1])]); }
-    const netze = this.netzG.children.filter(o => !n0.has(o)); for (const o of netze) o.userData.ab = name; A[name] = { stand, refs, gl: log.gl, gz: log.gz, netze, neu, dazu, box, listen: listen.map((L, i) => L.slice(l0[i])) }; return false;
+  /* ---------- Nur die Gegend neu bauen ----------
+     Flecken sind Felder von 100 m, in denen sich seit dem letzten Bau etwas geändert hat: Boden, Bahnhof, Gleis, Strasse, Haus.
+     Ein Stück (Strassengruppe, Dorf, Rebberg) merkt sich die Felder, die es angeschaut hat, und wird nur neu gebaut, wenn eines davon ein Fleck ist. */
+  fleckAuf(x, y, r = 45, S = this.fleck) { for (let i = Math.floor((x - r) / 100); i <= Math.floor((x + r) / 100); i++) for (let j = Math.floor((y - r) / 100); j <= Math.floor((y + r) / 100); j++) S.add((i + 2048) * 4096 + j + 2048); },
+  frage(x, y) { this.frageZ.add((Math.floor(x / 100) + 2048) * 4096 + Math.floor(y / 100) + 2048); },
+  trifft(Z, F = this.fleck) { if (F.size > Z.size) { for (const k of Z) if (F.has(k)) return true; } else for (const k of F) if (Z.has(k)) return true; return false; },
+  fleckStart(N) { // Boden, Stauseen und Bahnhöfe mit dem letzten Bau vergleichen
+    const G = N.gel, R = G.R, v = this.flA, p = JSON.stringify(G.p), F = this.fleckB = new Set(), st = new Map([...N.stations.values()].map(s => [s.id, { s: { x: s.x, y: s.y, r: s.len / 2 + 130 }, k: JSON.stringify([s.x, s.y, s.z, s.a, s.len, s.typ, s.name, s.ks, s.zf, N.vorplatz(s)]) }])), see = G.fl.map(s => ({ x: s.x, y: s.y, r: Math.max(s.rx, s.ry) * 1.2 + 60, k: JSON.stringify(s) }));
+    this.fleckAlles = !this.fleckOk || v.p !== p || v.bZ !== this.bZ; this.fleckOk = false; this.fleck = new Set(); this.flA = { p, g: G.g, st, see, bZ: this.bZ }; if (this.fleckAlles) return;
+    if (v.g !== G.g) for (let i = 0, a = v.g, b = G.g; i < b.length; i++) if (a[i] !== b[i]) this.fleckAuf(R.x0 + i % R.nx * R.d, R.y0 + (i / R.nx | 0) * R.d, 60, F);
+    for (const [A, B] of [[see, v.see], [v.see, see]]) for (const s of A) if (!B.some(q => q.k === s.k)) this.fleckAuf(s.x, s.y, s.r, F); for (const k of F) this.fleck.add(k);
+    for (const [A, B] of [[st, v.st], [v.st, st]]) for (const [id, q] of A) if (B.get(id)?.k !== q.k) this.fleckAuf(q.s.x, q.s.y, q.s.r);
   },
+  fleckMenge(name, neu, wo) { const alt = this[name]; this[name] = new Map(neu); if (this.fleckAlles || !alt) return; for (const [k, h] of neu) if (alt.get(k) !== h) wo(k); for (const k of alt.keys()) if (!neu.has(k)) wo(k); },
+  fleckGleis(zelle, name) { this.fleckMenge(name, new Map([...zelle].map(k => [k, 1])), k => { const q = k.indexOf(','); this.fleckAuf(+k.slice(0, q) * 14, +k.slice(q + 1) * 14); }); },
+  wegSiegel(w) {
+    let h = 7; const m = v => { h = (Math.imul(h, 31) + (v * 100 | 0)) | 0; }, t = v => { for (const c of String(v)) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; }; for (const p of w.P) { m(p.x); m(p.y); m(p.z); m((p.weg ? 1 : 0) + (p.br ? 2 : 0) + (p.tief ? 4 : 0) + (p.unter ? 8 : 0) + (p.bb ? 16 : 0)); }
+    m(w.b); t([w.art, w.haupt, w.kern, w.ort, w.hof, w.eigen]); for (const k of w.bb || []) { m(k.s0); m(k.s1); } for (const k of w.L) { t(k.art); m(k.s0); m(k.s1); m(k.ab || 0); for (const q of k.T) { m(q.x); m(q.y); m(q.z); m(q.ra); m(q.w); } } for (const k of w.kr) { m(k.s); m(k.K.x); m(k.K.z); m(k.K.arme.length); } for (const k of w.ka) { t(k ? k.o.key : 0); if (k) { m(k.s); m(k.mitte ? 1 : 0); m(k.o.b); } } for (const s of w.halte) m(s); return h;
+  },
+  fleckStrasse() { // Siegel je Strasse, geänderte Linien werden Flecken
+    const S = this.str; if (this.flSv !== S.v || this.fleckAlles) { this.flSv = S.v; const alt = this.fleckAlles ? null : this.flW, neu = this.flW = new Map(), GR = this.wegGr = new Map(); for (const w of S.wege) { let k = w.key; while (neu.has(k)) k += '+'; neu.set(k, { w, h: this.wegSiegel(w) }); w.siegel = k + ':' + neu.get(k).h; const m = w.P[w.P.length >> 1], g = Math.floor(m.x / 3000) + ',' + Math.floor(m.y / 3000); w.gr = g; (GR.get(g) || GR.set(g, []).get(g)).push(w); } if (alt) for (const [A, B] of [[neu, alt], [alt, neu]]) for (const [k, q] of A) if (B.get(k)?.h !== q.h) for (const p of q.w.P) this.fleckAuf(p.x, p.y); }
+  },
+  /* Baut ein Stück oder holt das letzte Ergebnis hervor. listen: Sammellisten, in die das Stück schreibt */
+  stueck(name, sig, listen, put, fn) {
+    const C = this.stC ||= new Map(), c = C.get(name), L = listen.map(l => l.length), rein = Array.prototype.push;
+    if (c && !this.fleckAlles && c.sig === sig && !this.trifft(c.z)) { c.gen = this.netzV; for (const o of c.netze) this.netzG.add(o); for (const q of c.box) put(...q); c.listen.forEach((l, i) => { for (const q of l) rein.call(listen[i], q); }); return { alt: c, neu: c, gleich: true }; }
+    if (c) this.abWeg(c); const n0 = this.netzG.children.length, box = [], vor = this.frageZ, z = this.frageZ = new Set(); fn((...q) => { box.push(q); put(...q); }); this.frageZ = vor;
+    const netze = this.netzG.children.slice(n0), neu = { sig, z, gen: this.netzV, netze, box, listen: listen.map((l, i) => Array.prototype.slice.call(l, L[i])) }; for (const o of netze) o.userData.ab = name; C.set(name, neu); return { alt: c, neu, gleich: false };
+  },
+  fleckEnde() { for (const [k, c] of this.stC || []) if (c.gen !== this.netzV) { this.abWeg(c); this.stC.delete(k); } this.fleckOk = true; },
   abWeg(c) { for (const o of c.netze) { this.netzG.remove(o); this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); } },
-  gleisFrage(zelle, K) { // Abfragen ans Gleisnetz, auf Wunsch mitgeschrieben
-    this.zelleN = zelle; this.siegel = new Map(); this.gleisZelle = k => zelle.has(k); this.nahGleis = (x, y) => { const k = Math.round(x / K) + ',' + Math.round(y / K), r = zelle.has(k); this.frageLog?.gl.set(k, r); return r; };
-    const G = this.glRoh; this.gleisSiegel = k => { let h = this.siegel.get(k); if (h === undefined) { h = 0; for (const p of G.get(k) || []) h = (Math.imul(h, 31) + (p.x * 50 | 0) * 7 + (p.y * 50 | 0) * 13 + (p.z * 50 | 0)) | 0; this.siegel.set(k, h); } return h; }; this.glZ = { get: k => { this.frageLog?.gz.set(k, this.gleisSiegel(k)); return G.get(k); }, has: k => { this.frageLog?.gz.set(k, this.gleisSiegel(k)); return G.has(k); } };
+  gleisFrage(zelle, K) { // Abfragen ans Gleisnetz
+    this.nahGleis = (x, y) => { if (this.frageZ) this.frage(x, y); return zelle.has(Math.round(x / K) + ',' + Math.round(y / K)); }; const S = new Map(); for (const [k, L] of this.glZ) { let h = 0; for (const p of L) h = (Math.imul(h, 31) + (p.x * 50 | 0) * 7 + (p.y * 50 | 0) * 13 + (p.z * 50 | 0)) | 0; S.set(k, h); }
+    this.fleckMenge('flS', S, k => { const X = Math.floor((k + 2048) / 4096); this.fleckAuf(X * 24 + 12, (k - X * 4096) * 24 + 12); }); this.fleckGleis(zelle, 'flG');
   },
   teilenWeg(o) { for (const c of o.userData.teile || []) { if (c.isInstancedMesh) c.dispose(); else c.geometry.dispose(); } o.userData.teile = null; },
   teilen() { // nach jedem Neubau des Netzes

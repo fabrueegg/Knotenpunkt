@@ -138,10 +138,10 @@ const Natur = {
   },
   baeume(N) {
     const st = [...N.stations.values()], zu = (x, y) => this.nahGleis(x, y) || this.nahStrasse(x, y) || this.hausZ?.has(Math.floor(x / 16) + ',' + Math.floor(y / 16)) || st.some(s => Math.abs(s.x - x) < s.len / 2 + 90 && Math.hypot(s.x - x, s.y - y) < s.len / 2 + 90);
-    this.abschnitt('natur', N, [this.aN, this.hausZ, this.bMesh], [], null, () => this.naturBau(N, zu)); this.baumSetzen(N, zu); this.wieseK = null;
+    this.naturBau(N, zu); this.baumSetzen(N, zu); this.wieseK = null;
   },
   naturBau(N, zu) {
-    this.ortBoden(N); this.rebM = []; const O = new THREE.Object3D(), C = new THREE.Color(); this.bachBau(N);
+    if (this.fleckAlles || this.fleck.size || this.obA !== this.aN) { this.obA = this.aN; this.ortBoden(N); } this.rebM = []; const O = new THREE.Object3D(), C = new THREE.Color(); this.bachBau(N);
     const inst = (g, m, L, f) => { const I = new THREE.InstancedMesh(g, m, Math.max(1, L.length)); L.forEach((b, i) => { f(b); O.updateMatrix(); I.setMatrixAt(i, O.matrix); I.setColorAt(i, C); }); I.count = L.length; I.castShadow = true; I.userData.fest = 1; I.frustumCulled = false; this.netzG.add(I); this.nahG.push(I); };
     const frei = L => (L || []).filter(b => !zu(b[0], b[1]) && !this.nahBach(b[0], b[1]));
     this.gKuh ||= (() => { const g = new Geo(), q = Welt.quader; q(g, 0, 1.05, 0, 1.75, .72, .62, '#fff'); q(g, .1, .98, .02, .5, .6, .66, '#e8ddcc'); q(g, 1.12, 1.32, 0, .55, .36, .34, '#fff'); q(g, 1.42, 1.24, 0, .16, .22, .28, '#d9b7a4'); for (const x of [-.68, .68]) for (const z of [-.2, .2]) q(g, x, .36, z, .15, .74, .15, '#cfc2b0'); q(g, -.92, 1, 0, .07, .7, .07, '#cfc2b0'); return g.bau(); })();

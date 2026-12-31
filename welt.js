@@ -55,7 +55,11 @@ class Geo {
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
   viereck(P, f, uv) { const n = P.map((q, i) => this.v(q[0], q[1], q[2], uv?.[i][0] || 0, uv?.[i][1] || 0, f)); this.quad(...n); }
   streifen(reihen, zu) { for (let k = 1; k < reihen.length; k++) for (let j = 1; j < reihen[k].length; j++) this.quad(reihen[k - 1][j - 1], reihen[k - 1][j], reihen[k][j], reihen[k][j - 1]); }
-  bau() { const g = new THREE.BufferGeometry(), A = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); A('position', this.p, 3); A('off', this.o, 2); A('uv', this.u, 2); A('color', this.c, 3); g.setIndex(this.i); g.computeVertexNormals(); return g; }
+  bau() { const g = new THREE.BufferGeometry(), A = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); A('position', this.p, 3); A('off', this.o, 2); A('uv', this.u, 2); A('color', this.c, 3); g.setIndex(this.i); g.setAttribute('normal', new THREE.BufferAttribute(Geo.normalen(g.attributes.position.array, g.index.array), 3)); return g; }
+  static normalen(p, ix) { // wie computeVertexNormals, aber direkt auf den Zahlenfeldern
+    const n = new Float32Array(p.length); for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, x = p[c] - p[b], y = p[c + 1] - p[b + 1], z = p[c + 2] - p[b + 2], u = p[a] - p[b], v = p[a + 1] - p[b + 1], w = p[a + 2] - p[b + 2], X = y * w - z * v, Y = z * u - x * w, Z = x * v - y * u; n[a] += X; n[a + 1] += Y; n[a + 2] += Z; n[b] += X; n[b + 1] += Y; n[b + 2] += Z; n[c] += X; n[c + 1] += Y; n[c + 2] += Z; }
+    for (let i = 0; i < n.length; i += 3) { const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; } return n;
+  }
 }
 
 // Schatten auf beidseitigen Flächen: der Versatz geht immer zur Sonne hin, sonst beschatten sie sich selbst
@@ -96,7 +100,7 @@ class Welt {
   bauNetz(N) {
     this.netzV = (this.netzV || 0) + 1;
     this.gelaende(N);
-    this.landStand(N); for (const o of [...this.netzG.children]) { this.netzG.remove(o); if (o.userData.ab) continue; this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
+    this.fleckStart(N); for (const o of [...this.netzG.children]) { this.netzG.remove(o); if (o.userData.ab) continue; this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
     const E = [...N.edges.values()], add = (m, o) => { if (o) m.renderOrder = o; m.frustumCulled = false; this.netzG.add(m); return m; };
     // Stützpunkte je Gleis
     const Z = 8, hash = new Map(), hk = (i, j) => (i + 4096) * 8192 + j + 4096, P = new Map(), Zo = this.zonen(N); this.tun.clear();
@@ -111,10 +115,10 @@ class Welt {
     const frei = this.endN = new Map(this.gleisenden(N).map(q => [q.n, q]));
     for (const L of P.values()) { let v = ''; for (const p of L) if (p.t !== 1) { const X = Math.round(p.x / K), Y = Math.round(p.y / K), k = X + ',' + Y; if (k === v) continue; v = k; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) zelle.add((X + a) + ',' + (Y + b)); } }
     // Gleise in Gruppen nach Gegend: neu gebaut wird nur, wo sich ein Gleis oder ein Nachbar geändert hat
-    const alles = unter = [], alt = this.glC || new Map(), glC = this.glC = new Map(), boden = this.landH.split('|')[0], fp = new Map(), GR = new Map(); for (const e of E) { const L = P.get(e.id); let h = 7; const m = v => { h = (Math.imul(h, 31) + (v * 100 | 0)) | 0; }, F = [1e9, 1e9, -1e9, -1e9]; for (const p of L) { m(p.x); m(p.y); m(p.z); m(p.H); m(p.t); m(p.s); for (const z of p.oh) { m(z.a); m(z.b); m((z.w ? 1 : 0) + (z.i ? 2 + (z.i[0] ? 4 : 0) + (z.i[1] ? 8 : 0) : 0)); } if (p.x < F[0]) F[0] = p.x; if (p.y < F[1]) F[1] = p.y; if (p.x > F[2]) F[2] = p.x; if (p.y > F[3]) F[3] = p.y; } for (const q of e.halte) { m(q.s0); m(q.s1); m(q.side); } m(frei.has(e.a) ? 1 : 0); m(frei.has(e.b) ? 1 : 0); fp.set(e.id, { h, F }); const q = L[L.length >> 1], k = Math.floor(q.x / 3000) + ',' + Math.floor(q.y / 3000); (GR.get(k) || GR.set(k, []).get(k)).push(e); }
+    const alles = unter = [], alt = this.glC || new Map(), glC = this.glC = new Map(), fp = new Map(), GR = new Map(); for (const e of E) { const L = P.get(e.id); let h = 7; const m = v => { h = (Math.imul(h, 31) + (v * 100 | 0)) | 0; }, F = [1e9, 1e9, -1e9, -1e9]; for (const p of L) { m(p.x); m(p.y); m(p.z); m(p.H); m(p.t); m(p.s); for (const z of p.oh) { m(z.a); m(z.b); m((z.w ? 1 : 0) + (z.i ? 2 + (z.i[0] ? 4 : 0) + (z.i[1] ? 8 : 0) : 0)); } if (p.x < F[0]) F[0] = p.x; if (p.y < F[1]) F[1] = p.y; if (p.x > F[2]) F[2] = p.x; if (p.y > F[3]) F[3] = p.y; } for (const q of e.halte) { m(q.s0); m(q.s1); m(q.side); } m(frei.has(e.a) ? 1 : 0); m(frei.has(e.b) ? 1 : 0); fp.set(e.id, { h, F }); const q = L[L.length >> 1], k = Math.floor(q.x / 3000) + ',' + Math.floor(q.y / 3000); (GR.get(k) || GR.set(k, []).get(k)).push(e); }
     for (const [gk, EE] of GR) {
-      const F = [1e9, 1e9, -1e9, -1e9]; for (const e of EE) { const f = fp.get(e.id).F; F[0] = Math.min(F[0], f[0] - 25); F[1] = Math.min(F[1], f[1] - 25); F[2] = Math.max(F[2], f[2] + 25); F[3] = Math.max(F[3], f[3] + 25); } let sig = boden + '|' + EE.map(e => e.id).join() + '|'; for (const e of E) { const q = fp.get(e.id), f = q.F; if (f[0] < F[2] && f[2] > F[0] && f[1] < F[3] && f[3] > F[1]) sig += e.id + ':' + q.h + ','; }
-      const c = alt.get(gk); if (c?.sig === sig) { alt.delete(gk); glC.set(gk, c); for (const [id, L] of c.P) P.set(id, L); for (const o of c.netze) this.netzG.add(o); alles.push(...c.unter); box.push(...c.box); continue; }
+      const F = [1e9, 1e9, -1e9, -1e9]; for (const e of EE) { const f = fp.get(e.id).F; F[0] = Math.min(F[0], f[0] - 25); F[1] = Math.min(F[1], f[1] - 25); F[2] = Math.max(F[2], f[2] + 25); F[3] = Math.max(F[3], f[3] + 25); } let sig = EE.map(e => e.id).join() + '|'; for (const e of E) { const q = fp.get(e.id), f = q.F; if (f[0] < F[2] && f[2] > F[0] && f[1] < F[3] && f[3] > F[1]) sig += e.id + ':' + q.h + ','; }
+      const c = alt.get(gk); if (c?.sig === sig && !this.fleckAlles && !this.trifft(c.z, this.fleckB)) { alt.delete(gk); glC.set(gk, c); for (const [id, L] of c.P) P.set(id, L); for (const o of c.netze) this.netzG.add(o); alles.push(...c.unter); box.push(...c.box); continue; }
       bett = new Geo(); kies = new Geo(); sch = new Geo(); bau = new Geo(); stein = new Geo(); deck = []; unter = []; const b0 = box.length;
     for (const e of EE) {
       const L = P.get(e.id);
@@ -157,7 +161,7 @@ class Welt {
     }
       const netze = [], dazu = (g, t, o) => { if (g.p.length) { const m = add(new THREE.Mesh(g.bau(), t), o); m.userData.ab = 'gleis'; netze.push(m); return m; } return {}; }; dazu(bett, this.mBett).receiveShadow = true; dazu(kies, this.mKies).receiveShadow = true; dazu(sch, this.mSch); dazu(bau, this.mBau).receiveShadow = true; { const q = dazu(stein, this.mStein); q.receiveShadow = q.castShadow = true; }
       const d = new Geo(); for (const l of deck) { if (l.length < 2) continue; const re = l.map(p => { const w = p.s2 ? [p.s2[0].w, p.s2[1].w] : [4, 4], o = [-w[0], -w[0] * .5, 0, w[1] * .5, w[1]]; return o.map(k => { const x = p.x + p.nx * k, y = p.y + p.ny * k; return d.v(x, N.H(x, y) + .28, y); }); }); d.streifen(re); } if (d.p.length) { const dg = d.bau(); for (const [t, o] of [[this.mD1, -9], [this.mD2, -8]]) { const m = add(new THREE.Mesh(dg, t), o); m.userData.ab = 'gleis'; netze.push(m); } }
-      alles.push(...unter); glC.set(gk, { sig, netze, unter, box: box.slice(b0), P: EE.map(e => [e.id, P.get(e.id)]) });
+      alles.push(...unter); const z = new Set(); for (const e of EE) for (const p of P.get(e.id)) this.fleckAuf(p.x, p.y, 30, z); glC.set(gk, { sig, z, netze, unter, box: box.slice(b0), P: EE.map(e => [e.id, P.get(e.id)]) });
     }
     for (const c of alt.values()) this.abWeg(c); unter = alles;
     if (E.length) {
@@ -165,10 +169,10 @@ class Welt {
       const u = add(new THREE.Mesh(this.bandGeo(unter), this.mUnter), 5); u.userData.unter = 1;
     }
     this.prellBau(N, add);
-    { const G = this.glRoh = new Map(); for (const l of hash.values()) for (const p of l) { if (p.t === 1) continue; const k = Math.floor(p.x / 24) * 4096 + Math.floor(p.y / 24); (G.get(k) || G.set(k, []).get(k)).push(p); } this.gleisFrage(zelle, K); }
+    { const G = this.glZ = new Map(); for (const l of hash.values()) for (const p of l) { if (p.t === 1) continue; const k = Math.floor(p.x / 24) * 4096 + Math.floor(p.y / 24); (G.get(k) || G.set(k, []).get(k)).push(p); } this.gleisFrage(zelle, K); }
     this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.drehBau(N, add, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K))); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
-    this.fahrleitung(N, E, P, add);
-    this.orte(N, put, box, add); this.baeume(N);
+    this.fahrleitung(N, E, P, add); this.fleckGleis(zelle, 'flG2');
+    this.orte(N, put, box, add); this.baeume(N); this.fleckEnde();
     this.teilen(); this.sigG.clear(); this.sm.clear();
     for (const g of N.signals.values()) { const o = this.signalObj(); this.sigG.add(o); this.sm.set(g.id, o); this.stelle(o, N.edges.get(g.e), g.s, g.dir); }
   }

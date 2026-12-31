@@ -228,3 +228,12 @@ button,#top,#tools,#opt{user-select:none;-webkit-user-select:none;touch-action:m
 @media (max-width:560px) and (orientation:portrait){#tKurz{min-width:44px!important}}
 @media (max-width:345px) and (orientation:portrait){#top{gap:3px;padding:0 4px}#top .flat{padding:4px 6px}#tKurz{min-width:36px!important}#wetter{display:none!important}}
 @media (max-width:1180px){#quote{display:none}}
+
+/* Leistungstest */
+#mess{color:var(--ink);position:fixed;inset:0;z-index:30;touch-action:none}#mess[hidden]{display:none}
+#mess .mZeile{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;background:#fff;border-radius:6px;padding:8px 8px 8px 16px;box-shadow:0 2px 14px #1b2a1a55;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+#mess.voll{background:#14171fb0;overflow:auto;touch-action:auto;padding:14px;display:grid;place-items:center}#mess.voll[hidden]{display:none}
+#mess .mBox .row{margin:0 0 12px}#mess .mBox{background:#fff;border-radius:8px;padding:16px 18px;width:min(620px,100%);box-sizing:border-box}#mess h2{margin:0 0 6px;font-size:20px}#mess p{margin:6px 0 10px;line-height:1.4}
+#mess table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;margin-bottom:12px}#mess th{text-align:right;font-size:13px;color:var(--grau);font-weight:500;padding:4px 0 4px 8px}#mess td{text-align:right;padding:5px 0 5px 8px;border-top:1px solid var(--li)}#mess :is(th,td):first-child{text-align:left;padding-left:0}
+#mess .gut{color:#0b6b34}#mess .mittel{color:#8a5a00}#mess .schlecht{color:var(--rot)}#mess textarea{width:100%;box-sizing:border-box}
+#mess .haupt{background:var(--gelb);color:var(--ink);font-weight:600}

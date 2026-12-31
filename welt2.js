@@ -64,18 +64,28 @@ const Welt2 = {
     this.uAs ||= { value: texBelag() }; this.uWo ||= { value: texWolke() }; const alt = m.onBeforeCompile, key = m.customProgramCacheKey.call(m); m.onBeforeCompile = (s, r) => { alt.call(m, s, r); s.uniforms.uAs = this.uAs; s.uniforms.uWo = this.uWo; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAs;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAs=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAs;uniform sampler2D uWo;varying vec2 vAs;').replace('#include <map_fragment>', `{vec3 b=texture2D(uAs,vAs/4.).rgb*mix(vec3(1.),texture2D(uAs,vAs.yx/11.3+.37).rgb*7.5,.35);float f=texture2D(uWo,vAs/57.).r*.62+texture2D(uWo,vAs.yx/13.).r*.38;b*=.86+.56*f;\n#ifdef USE_MAP\nvec4 q=texture2D(map,vMapUv);b=b*(1.-q.a)+q.rgb;\n#endif\ndiffuseColor.rgb*=b;}`); }; m.customProgramCacheKey = () => key + '|as'; return m;
   },
   unterStrasse(x, y) { // Bach verschwindet nur dort unter der Strasse, wo keine Brücke steht
-    if (!this.nahStrasse(x, y) || this.strasseNeben(x, y) > .6) return false; const i = Math.floor(x / 20), j = Math.floor(y / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.sP.get((i + a) + ',' + (j + b)) || []) if (q[3]?.bb?.some(k => k.q.some(q => Math.hypot(q.x - x, q.y - y) < (k.s1 - k.s0) / 2 + 3))) return false; return true;
+    if (!this.nahStrasse(x, y) || this.strasseNeben(x, y) > .6) return false; const i = Math.floor(x / 20), j = Math.floor(y / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.sP.get((i + a + 8192) * 16384 + j + b + 8192) || []) if (q[3]?.bb?.some(k => k.q.some(q => Math.hypot(q.x - x, q.y - y) < (k.s1 - k.s0) / 2 + 3))) return false; return true;
   },
   strassenBau(N, add, put) {
-    const S = this.str; if (S.max === undefined) S.max = MOBIL ? 55 : 130; S.neu(N); this.abschnitt('strassen', N, [], [], put, put => this.strassenNetz(N, add, put)); if (S.ue.length !== this.sch.length / 2) console.warn('Bahnübergänge', S.ue.length, this.sch.length);
+    const S = this.str; if (S.max === undefined) S.max = MOBIL ? 55 : 130; S.neu(N); this.strassenNetz(N, add, put); if (S.ue.length !== this.sch.length / 2) console.warn('Bahnübergänge', S.ue.length, this.sch.length);
   },
   strassenNetz(N, add, put) {
-    const S = this.str, F = [new Geo(), new Geo(), new Geo(), new Geo()], rand = new Geo(), deckel = new Geo(), zelle = this.sZ = new Set(), pz = this.sP = new Map();
+    const S = this.str, sk = (i, j) => (i + 8192) * 16384 + j + 8192; this.fleckStrasse();
     this.mStr ||= [0, 1, 2, 3].map(a => { const m = this.breit(new THREE.MeshLambertMaterial({ map: texStrasse(a), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }), this.uS, '1.1'); return a === 2 ? m : this.asphalt(m); }); this.mRand ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    for (const w of S.wege) {
-      const g = F[w.haupt ? 3 : w.art], b = w.b, P = this.zuschnitt(w); w.P.forEach((p, i) => { const k = Math.floor(p.x / 20) + ',' + Math.floor(p.y / 20); (pz.get(k) || pz.set(k, []).get(k)).push([p.x, p.y, b, w, i]); }); let re = [], l = [], r = [], gl = [], wa = []; const grabenZu = () => { if (wa.length > 1) this.unterfuehrung(N, wa, b, rand, deckel); wa = []; }; const fertig = () => { g.streifen(re); rand.streifen(l); rand.streifen(r); re = []; l = []; r = []; }, gFertig = () => { this.strassenBruecke(gl, b, rand, N); gl = []; };
+    if (this.sPv !== S.v || !this.sP) { this.sPv = S.v; const zelle = this.sZ = new Set(), pz = this.sP = new Map(), rein = (x, y, q) => { const k = sk(Math.floor(x / 20), Math.floor(y / 20)); (pz.get(k) || pz.set(k, []).get(k)).push(q); }, voll = (x, y) => { const X = Math.round(x / 10), Y = Math.round(y / 10); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) zelle.add(sk(X + a, Y + c)); };
+      for (const w of S.wege) { w.P.forEach((p, i) => { rein(p.x, p.y, [p.x, p.y, w.b, w, i]); voll(p.x, p.y); }); w.eckR = null; }
+      for (const K of S.kreisel) for (let i = 0; i < 9; i++) { const r = i ? 11 : 0, x = K.x + Math.cos(i) * r, y = K.y + Math.sin(i) * r; rein(x, y, [x, y, 8, null]); voll(x, y); }
+      for (const { platz: q } of S.orte) if (q) for (let u = -q.l / 2 + 4; u < q.l / 2; u += 7) for (let v = -q.b / 2 + 4; v < q.b / 2; v += 7) { const x = q.x + Math.cos(q.a) * u - Math.sin(q.a) * v, y = q.y + Math.sin(q.a) * u + Math.cos(q.a) * v; rein(x, y, [x, y, 4.5, null]); zelle.add(sk(Math.round(x / 10), Math.round(y / 10))); } }
+    this.strNah = []; for (const [k, W] of this.wegGr) this.stueck('str' + k, W.map(w => w.siegel).join(), [this.strNah], put, put => { for (const w of W) for (const p of w.P) this.frage(p.x, p.y); this.wegeBau(N, W, S.kn.filter(q => q.w.gr === k), S.kreisel.filter(q => q.arme[0].w.gr === k), add, put); });
+    this.stueck('platz', JSON.stringify(S.orte.map(o => [o.k, o.name || N.stations.get(o.k)?.name, o.platz, o.tore?.map(t => [t.x, t.y, t.a])])), [this.strNah], put, () => this.platzBild(N, add));
+    this.uebergaenge(N, add, put);
+  },
+  wegeBau(N, W, kn, kreisel, add, put) { // eine Gruppe von Strassen
+    const F = [new Geo(), new Geo(), new Geo(), new Geo()], rand = new Geo(), deckel = new Geo();
+    for (const w of W) {
+      const g = F[w.haupt ? 3 : w.art], b = w.b, P = this.zuschnitt(w); let re = [], l = [], r = [], gl = [], wa = []; const grabenZu = () => { if (wa.length > 1) this.unterfuehrung(N, wa, b, rand, deckel); wa = []; }; const fertig = () => { g.streifen(re); rand.streifen(l); rand.streifen(r); re = []; l = []; r = []; }, gFertig = () => { this.strassenBruecke(gl, b, rand, N); gl = []; };
       P.forEach((p, i) => {
-        for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) zelle.add((Math.round(p.x / 10) + a) + ',' + (Math.round(p.y / 10) + c)); if (p.weg) { fertig(); gFertig(); grabenZu(); return; }
+        if (p.weg) { fertig(); gFertig(); grabenZu(); return; }
         const v = p.s / 12, q = (o, y, u, W) => g.v(p.x + p.nx * o, p.z + y, p.y + p.ny * o, u, v, '#fff', p.nx * W, p.ny * W); re.push([q(-b, 0, 0, -b), q(0, .05, .5, 0), q(b, 0, 1, b)]);
         const R = (o, y, f) => rand.v(p.x + p.nx * o, y, p.y + p.ny * o, 0, 0, f); if (p.br) gl.push(p); else gFertig(); const hohl = p => p.br || p.bb;
         const damm = (p, kappe) => { for (const [k, G] of [[-1, l], [1, r]]) { const R = (o, y, f) => rand.v(p.x + p.nx * o, y, p.y + p.ny * o, 0, 0, f); let o = b + .7, H = N.H(p.x + p.nx * k * o, p.y + p.ny * k * o); for (let j = 0; j < 2; j++) { o = Math.min(b + 13, b + .7 + Math.max(0, p.z - H) * 1.35); H = N.H(p.x + p.nx * k * o, p.y + p.ny * k * o); } const y = Math.min(H - .25, p.z - .1); G.push([R(k * b, p.z - .02, '#8d8a72'), R(k * (b + .5), p.z - .08, '#86955a'), R(k * o, y, '#82985a')]); if (kappe) { const h = N.H(p.x + p.nx * k * b, p.y + p.ny * k * b) - .5; rand.quad(R(k * b, p.z - .05, '#86955a'), R(k * b, h, '#7b9155'), R(k * o, y, '#82985a'), R(k * b, p.z - .05, '#86955a')); } } }, vor = P[i - 1];
@@ -84,12 +94,12 @@ const Welt2 = {
       }); fertig(); gFertig(); grabenZu();
       for (const k of w.L) if (k.art === 'u') for (const t of k.T) { const l = (2 * b + 1.4) / t.w + .8, c = Math.cos(t.ra), q = Math.sin(t.ra); put(t.x, t.z - 1.12, t.y, t.ra, l, 1.04, 7.6, '#bdbcb5'); for (const o of [-3.7, 3.7]) { put(t.x - q * o, t.z - .35, t.y + c * o, t.ra, l, .7, .35, '#d8d7d0'); put(t.x - q * o, t.z + .55, t.y + c * o, t.ra, l, .06, .06, '#4f5a61'); for (let u = -l / 2; u <= l / 2 + .1; u += l / 4) put(t.x - q * o + c * u, t.z + .25, t.y + c * o + q * u, t.ra, .07, .7, .07, '#4f5a61'); } }
     }
-    for (const K of S.kreisel) for (let i = 0; i < 9; i++) { const r = i ? 11 : 0, x = K.x + Math.cos(i) * r, y = K.y + Math.sin(i) * r, k = Math.floor(x / 20) + ',' + Math.floor(y / 20); (pz.get(k) || pz.set(k, []).get(k)).push([x, y, 8, null]); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) zelle.add((Math.round(x / 10) + a) + ',' + (Math.round(y / 10) + c)); }
-    for (const { platz: q } of S.orte) if (q) for (let u = -q.l / 2 + 4; u < q.l / 2; u += 7) for (let v = -q.b / 2 + 4; v < q.b / 2; v += 7) { const x = q.x + Math.cos(q.a) * u - Math.sin(q.a) * v, y = q.y + Math.sin(q.a) * u + Math.cos(q.a) * v, k = Math.floor(x / 20) + ',' + Math.floor(y / 20); (pz.get(k) || pz.set(k, []).get(k)).push([x, y, 4.5, null]); zelle.add(Math.round(x / 10) + ',' + Math.round(y / 10)); }
-    this.strassenBild(N, add, rand);
+    this.strassenBild(N, add, rand, W, kn, kreisel);
     if (deckel.p.length) { const d = deckel.bau(); add(new THREE.Mesh(d, this.mD1), -9); add(new THREE.Mesh(d, this.mD2), -8); }
     F.forEach((g, i) => { if (g.p.length) { const m = add(new THREE.Mesh(g.bau(), this.mStr[i]), -4); m.receiveShadow = true; } }); if (rand.p.length) { const m = add(new THREE.Mesh(rand.bau(), this.mRand)); m.receiveShadow = true; }
-    // Bahnübergänge: Gummiplatten, Pfosten, Andreaskreuze; Bäume und Blinklichter beweglich
+  },
+  uebergaenge(N, add, put) {
+    const S = this.str; // Bahnübergänge: Gummiplatten, Pfosten, Andreaskreuze; Bäume und Blinklichter beweglich
     this.sch = []; for (const u of S.ue) {
       const b = u.weg.b; for (const t of u.T) for (const o of [0, -1.35, 1.35]) put(t.x - Math.sin(t.ra) * o, t.z + .085, t.y + Math.cos(t.ra) * o, t.ra, 2 * b / t.w + .4, .1, o ? .95 : 1.22, '#3f4246');
       for (const d of [1, -1]) { const s = d > 0 ? u.s0 - u.ab : u.s1 + u.ab, q = Strassen.at(u.weg, Math.max(1, Math.min(u.weg.len - 1, s))), a = d > 0 ? q.a : q.a + Math.PI, rx = -Math.sin(a), ry = Math.cos(a), x = q.x + rx * (b + .8), y = q.y + ry * (b + .8), z = q.z; put(x, z + .55, y, a, .5, 1.3, .5, '#c9ccce'); put(x - Math.cos(a) * .7, z + 1.6, y - Math.sin(a) * .7, a, .1, 3.4, .1, '#8a9199'); put(x - Math.cos(a) * .82, z + 2.35, y - Math.sin(a) * .82, a, .08, .5, 1, '#17191c'); this.kreuzB.push([x - Math.cos(a) * .8, z + 3.1, y - Math.sin(a) * .8, a]); this.sch.push({ u, x, y, z, a, l: b + .5 }); }
@@ -103,7 +113,7 @@ const Welt2 = {
     let vor = null; for (const p of L) { if (vor && p.s - vor.s < 3) continue; for (const k of [-1, 1]) { const y = Math.max(p.z + .3, H(p, k * (B + .4)) + .4), q = [p.x + p.nx * k * (B + .2), y, p.y + p.ny * k * (B + .2)]; if (y - p.z > 1.2) { rand.stab(q, [q[0], y + 1, q[2]], .07, '#4f5a61'); if (vor?.[k]) for (const h of [.5, 1]) rand.stab([vor[k][0], vor[k][1] + h, vor[k][2]], [q[0], y + h, q[2]], .06, '#4f5a61'); (p.g_ ||= {})[k] = q; } } vor = { s: p.s, ...(p.g_ || {}) }; delete p.g_; }
     deckel.streifen(L.map(p => [-1, -.5, 0, .5, 1].map(f => { const o = f * (B + .3), x = p.x + p.nx * o, y = p.y + p.ny * o; return deckel.v(x, N.H(x, y) + .26, y); })));
   },
-  nahStrasse(x, y) { return this.sZ?.has(Math.round(x / 10) + ',' + Math.round(y / 10)); },
+  nahStrasse(x, y) { if (this.frageZ) this.frage(x, y); return this.sZ?.has((Math.round(x / 10) + 8192) * 16384 + Math.round(y / 10) + 8192); },
   strasseAb(x, y, d) { return this.strasseNeben(x, y) < d; },
   autoBau() {
     this.lkwBau(); this.wagenBau(); this.autoM = [...this.wagG.map(g => [g, this.mWag, 40]), ...this.lkwG.map(g => [g, this.mLkw, 16]), [this.postG, this.mPost, 24], ...(this.wagP ||= PKW.map((w, i) => wagenForm(w, i, 1))).map(g => [g, this.mWag, 40])].map(([g, m, n]) => { const I = new THREE.InstancedMesh(g, m, n); I.castShadow = true; I.frustumCulled = false; I.count = 0; this.S.add(I); return I; });
