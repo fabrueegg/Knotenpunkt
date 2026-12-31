@@ -1,6 +1,6 @@
 /* Offline-Speicher der App. VERSION und DATEIEN schreibt version.py, nicht von Hand ändern */
-const VERSION = '36c69cbdd4';
-const DATEIEN = ["app.js", "ausbau.js", "bauhilfe.js", "bauten.js", "depot.js", "depotbild.js", "detail.js", "dreh.js", "drehbild.js", "fahrzeuge.js", "flotte.js", "gelaende.js", "geld.js", "gueterwagen.js", "haeuser.js", "himmel.js", "icon-192.png", "icon-512.png", "icon-maske.png", "index.html", "inter.woff2", "kacheln.js", "koepfe.js", "lastwagen.js", "lehre.js", "leute.js", "manifest.webmanifest", "markt.js", "messlauf.js", "natur.js", "natur2.js", "ortsbild.js", "signale.js", "sim.js", "spiel.js", "stadt.js", "story.js", "strassen.js", "strassenbild.js", "strom.js", "style.css", "testland.js", "three.min.js", "verlad.js", "wege.js", "welt-daten.js", "welt.js", "welt2.js", "wetter.js", "zentrale.js", "zuege.js"];
+const VERSION = 'cc1ed81315';
+const DATEIEN = ["app.js", "ausbau.js", "bauhilfe.js", "bauten.js", "depot.js", "depotbild.js", "detail.js", "dreh.js", "drehbild.js", "fahrzeuge.js", "flotte.js", "gelaende.js", "geld.js", "gueterwagen.js", "haeuser.js", "himmel.js", "icon-192.png", "icon-512.png", "icon-maske.png", "index.html", "inter.woff2", "kacheln.js", "koepfe.js", "lastwagen.js", "lehre.js", "leute.js", "manifest.webmanifest", "markt.js", "messlauf.js", "natur.js", "natur2.js", "ortsbild.js", "signale.js", "sim.js", "spiel.js", "stadt.js", "story.js", "strassen.js", "strassenbild.js", "strom.js", "style.css", "testland-stand.js", "testland.js", "three.min.js", "verlad.js", "wege.js", "welt-daten.js", "welt.js", "welt2.js", "wetter.js", "zentrale.js", "zuege.js"];
 const LAGER = 'knotenpunkt-' + VERSION;
 
 self.addEventListener('install', e => e.waitUntil((async () => {

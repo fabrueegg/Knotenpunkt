@@ -4,7 +4,7 @@
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cv = $('c'); let W = { k: {}, w: 0, abschnitte() {} }, rollt = false; // Platzhalter, bis das erste Spiel gewählt ist: so ist das Menü sofort da
 function weltStart() { if (!(W instanceof Welt)) W = new Welt(cv); }
-const beiwerk = (dt, tempo) => { W.zuege(g); W.verkehr(g, dt, tempo); W.menschen(g, dt, tempo); W.verlad(g, dt, tempo); W.drehTakt(g, dt, tempo); };
+const beiwerk = (dt, tempo) => { W.zuege(g); W.verlad(g, dt, tempo); if (W.lauf) return; W.verkehr(g, dt, tempo); W.menschen(g, dt, tempo); W.drehTakt(g, dt, tempo); }; // während eines Umbaus stehen Autos und Leute kurz still
 function mitLaden(fn, still) { // Ladeanzeige zuerst zeichnen, dann bauen, nach dem ersten Bild wieder weg
   const e = $('laden'); if (!still) e.hidden = false; requestAnimationFrame(() => setTimeout(() => { try { weltStart(); fn(); if (g) W.vorwaermen(g.netz, () => { beiwerk(.016, 1); W.signale(g.netz, g.bilder()); W.weichen(g); W.himmel(g, .016); }); } finally { if (g && !rollt) { rollt = true; requestAnimationFrame(bild); } requestAnimationFrame(() => requestAnimationFrame(() => { e.hidden = true; })); } })); }
 let g, sz = 'demo', tempo = 5, tool = 'wahl', start = null, wahl = null, folgen = false, undo = [], redo = [], tab = 'linien', offen = null, waehlt = false, geschafft = false, menu = true, maus = null, zeigStr = true;
@@ -15,28 +15,28 @@ const uhr = (t, s) => { t = Math.floor(((t % 86400) + 86400) % 86400); const p =
 let kw, tt; const toast = (m, gut) => { const e = $('toast'); e.textContent = m; e.className = 'an' + (gut ? ' gut' : ''); clearTimeout(tt); tt = setTimeout(() => e.className = '', gut ? 6000 : 2600); };
 
 /* ---------- Spielstand ---------- */
-const sichern = () => ({ sz, netz: g.netz.toJSON(), b: g.toJSON(), stat: g.stat, x: [g.knoten, g.serie2, geschafft, lehr], zz: g.zuegeJSON(), ...(g.ed && sandkasten() ? { ed: g.ed } : {}) });
+const sichern = () => (W.bauFertig?.(), { sz, netz: g.netz.toJSON(), b: g.toJSON(), stat: g.stat, x: [g.knoten, g.serie2, geschafft, lehr], zz: g.zuegeJSON(), ...(g.ed && sandkasten() ? { ed: g.ed } : {}) });
 function lade(id, s) {
   if (!SZENEN[id]) throw Error('Unbekanntes Szenario');
-  if (id !== 'story') Story.ruhe(); const neu = s ? new Betrieb(new Netz().load(s.netz)).load(s.b) : SZENEN[id].bau();
+  if (id === 'demo') s ||= TESTSTAND.s; if (id !== 'story') Story.ruhe(); const neu = s ? new Betrieb(new Netz().load(s.netz)).load(s.b) : SZENEN[id].bau();
   if (s) { Object.assign(neu.stat, s.stat); [neu.knoten, neu.serie2] = s.x; if (s.zz) try { neu.zuegeLaden(s.zz); } catch { neu.zuege.length = 0; } if (s.ed && (id === 'demo' || id === 'leer')) neu.ed = s.ed; }
   lehr = id === 's1' ? s ? s.x[3] ?? -1 : 0 : -1; lehrAus = false; if (lehr >= 0) $('ziele').classList.remove('klein'); else $('ziele').classList.toggle('klein', schmal());
   g = neu; sz = id; g.klimaSetzen(klimaWahl()); undo = []; redo = []; start = platz = null; auf = ''; wahl = null; folgen = false; waehlt = false; geschafft = !!s?.x[2]; offen = null; if (id === 'demo') offen = g.linien[2]?.id ?? null;
   const k = SZENEN[id].kamera; if (id !== 'demo') Object.assign(W.k, { x: k?.[0] || 0, y: k?.[1] || 0, d: k ? k[2] * Math.max(1, 1.75 / seite()) : 2600, yaw: 0, p: .95, z: 0, f: null });
-  opt.bm = 'neu'; if (g.story) { g.netz.orte = LANDKARTE.orte; g.marktRechnen(); } ZE.zu(); evQ = []; document.body.classList.toggle('story', !!g.story); $('pBody').textContent = ''; $('szName').textContent = SZENEN[id].name; geaendert();
+  opt.bm = 'neu'; if (g.story) { g.netz.orte = LANDKARTE.orte; g.marktRechnen(); } ZE.zu(); evQ = []; document.body.classList.toggle('story', !!g.story); $('pBody').textContent = ''; $('szName').textContent = SZENEN[id].name; geaendert(true);
 }
 const seite = () => (innerWidth - (schmal() ? 0 : innerWidth > 900 ? 340 : 320)) / innerHeight;
 const zustand = () => JSON.stringify([g.netz.toJSON(), g.toJSON().linien]);
 function merke(k = 0) { undo.push([zustand(), k]); if (undo.length > 60) undo.shift(); redo = []; }
 function zurueck(a, b) {
-  if (!a.length) return; const [z, k] = a.pop(), vor = a === undo ? 1 : -1; if (k) g.buche('bau', k * vor); b.push([zustand(), k]); const [n, l] = JSON.parse(z), ks = new Map(g.linien.map(L => [L.id, L.k]));
+  if (!a.length) return; W.bauFertig(); const [z, k] = a.pop(), vor = a === undo ? 1 : -1; if (k) g.buche('bau', k * vor); b.push([zustand(), k]); const [n, l] = JSON.parse(z), ks = new Map(g.linien.map(L => [L.id, L.k]));
   g.netz.load(n); g.linien = l.map(L => ({ ...L, k: ks.get(L.id) ?? null })); start = platz = null; g.bereinigen(); geaendert();
 }
 const BF = ['#2f7de1', '#e0662b', '#8d4fc4', '#18a05b', '#d43a72', '#c9a100'];
 function bloeckeZeigen() { W.abschnitte(tool === 'strom' && !menu ? speiseBand() : tool === 'signal' && !menu ? g.netz.bloecke().map(b => ({ pts: Welt.teil(b.e, b.a, b.b), w: 1.5, f: BF[b.f % 6] })) : null); }
 function sigNeu() { const R = g.netz.signalRat(); rat = lehr >= 0 && lehr < LEHRE.length ? R : [...R, ...g.blockRat(R)]; fehler = g.signalFehler(); sigE = sigP = null; }
-function geaendert() { sigNeu(); W.bauNetz(g.netz); bloeckeZeigen(); labels(); panel(); ziele(); tools(); optionen(); info(); hover(); }
-function bauen(fn) { const v = zustand(), w = Kosten.netz(g.netz).bau, r = fn(); if (r) { const k = Math.max(0, Kosten.netz(g.netz).bau - w), z = k > 2e4 ? k : 0; if (z) { g.buche('bau', -z); schwebe(z); } undo.push([v, z]); if (undo.length > 60) undo.shift(); redo = []; g.bereinigen(); geaendert(); } return r; }
+function geaendert(sofort) { sigNeu(); if (sofort) W.bauNetz(g.netz); else W.bauStart(g.netz); bloeckeZeigen(); labels(); panel(); ziele(); tools(); optionen(); info(); hover(); }
+function bauen(fn) { W.bauFertig(); const v = zustand(), w = Kosten.netz(g.netz).bau, r = fn(); if (r) { const k = Math.max(0, Kosten.netz(g.netz).bau - w), z = k > 2e4 ? k : 0; if (z) { g.buche('bau', -z); schwebe(z); } undo.push([v, z]); if (undo.length > 60) undo.shift(); redo = []; g.bereinigen(); geaendert(); } return r; }
 
 const sperrText = r => `Konzession ${LANDKARTE.regionen[r].name} fehlt, zu kaufen auf der Karte`;
 function gesperrt(E, ohne) { for (const o of g.netz.alleBoxen()) if (o.st && o.st !== ohne) for (const e of E) if (g.netz.gleisInBox(e, o)) return `Hier steht ${o.name} von ${g.netz.stations.get(o.st).name}`; for (const o of g.netz.strom.values()) { if (o.art === 'mast') continue; const p = g.netz.stromPunkt(o), r = o.art === 'lauf' ? 16 : 32; for (const e of E) { if (p.x < e.bb[0] - r || p.x > e.bb[2] + r || p.y < e.bb[1] - r || p.y > e.bb[3] + r) continue; for (let i = 0; i < e.xs.length; i++) if (Math.hypot(e.xs[i] - p.x, e.ys[i] - p.y) < r && Math.abs(e.za + e.gr * e.cum[i] - g.netz.H(p.x, p.y)) < 9) return STROM[o.art].name + ' im Weg'; } } for (const o of g.netz.dreh.values()) for (const e of E) for (let i = 0; i < e.xs.length; i++) if (Math.hypot(e.xs[i] - o.x, e.ys[i] - o.y) < 62 && Math.abs(e.za + e.gr * e.cum[i] - o.z) < 14) return 'Die Drehscheibe ist im Weg'; if (!g.story) return ''; const r = Story.gesperrt(g, E.flatMap(e => [0, .25, .5, .75, 1].map(f => { const q = Netz.at(e, e.len * f); return [q.x, q.y]; }))); return r ? sperrText(r) : ''; }
@@ -626,8 +626,8 @@ $('sysN').onchange = e => { SYS = e.target.checked ? 'N' : 'L'; speicher.set('sy
 const messApi = {
   get W() { return W; }, get g() { return g; }, bauen, mitLaden, setTempo, SF: () => SF,
   merken: () => laeuft && g ? { s: JSON.parse(JSON.stringify(sichern())), k: { ...W.k }, undo, redo, tempo, tool } : null,
-  karte() { lade('demo'); for (let i = 0; i < 1500; i++) g.schritt(.5); werkzeug('wahl'); setTempo(5); wahl = null; folgen = false; zeigMenu(false); $('panel').classList.add('zu'); },
-  zurueck(m) { if (m) { lade(m.s.sz, m.s); undo = m.undo; redo = m.redo; Object.assign(W.k, m.k); werkzeug('wahl'); setTempo(m.tempo); } else { lade('demo'); Object.assign(W.k, START); for (let i = 0; i < 1500; i++) g.schritt(.5); laeuft = false; } zeigMenu(true); },
+  karte() { lade('demo'); werkzeug('wahl'); setTempo(5); wahl = null; folgen = false; zeigMenu(false); $('panel').classList.add('zu'); },
+  zurueck(m) { if (m) { lade(m.s.sz, m.s); undo = m.undo; redo = m.redo; Object.assign(W.k, m.k); werkzeug('wahl'); setTempo(m.tempo); } else { lade('demo'); Object.assign(W.k, START); laeuft = false; } zeigMenu(true); },
 };
 
 /* ---------- Tag, Nacht und Wetter ---------- */
@@ -677,7 +677,7 @@ function bild(ts) {
   document.body.classList.toggle('mitP', !menu && !$('panel').classList.contains('zu'));
   if (!folgen) k.f = null; if (ziel) { const f = Math.min(1, dt * 9); k.x += (ziel[0] - k.x) * f; k.y += (ziel[1] - k.y) * f; if (Math.hypot(ziel[0] - k.x, ziel[1] - k.y) < W.px) ziel = null; }
   if (!Messlauf.takt(dt)) schaerfe(dt);
-  beiwerk(dt, tempo); if ((fs += dt) > .15) { fs = 0; fsN = 1; W.fahrstrassen(g, zeigStr); } else if (fsN === 1) { fsN = 2; W.signale(g.netz, g.bilder()); } else if (fsN === 2) { fsN = 0; W.weichen(g); } // reihum, damit kein Bild alles trägt
+  if (W.lauf && W.bauTakt(Math.max(20, Math.min(40, dt * 500)))) { info(); ziele(); } beiwerk(dt, tempo); if ((fs += dt) > .15) { fs = 0; fsN = 1; W.fahrstrassen(g, zeigStr); } else if (fsN === 1) { fsN = 2; W.signale(g.netz, g.bilder()); } else if (fsN === 2) { fsN = 0; W.weichen(g); } // reihum, damit kein Bild alles trägt
   Messlauf.marke(1); W.himmel(g, dt); W.bild(g.netz, dt); Messlauf.marke(2); if (!menu || $('labels').childElementCount) labelPos();
   ereignisse(dt); if (g.story && !menu && (auto += dt) > 25) { auto = 0; stand(); }
   if ((ui += dt) > .25) { ui = 0; ZE.takt(); wetterTakt(); $('zeit').textContent = uhr(g.t, innerWidth > 760 && !quer()); { const f = g.fin, k = $('kasse'); k.textContent = f.frei ? 'Geld ∞' : mio(f.geld, Math.abs(f.geld) < 1e8 ? 1 : 0); k.classList.toggle('minus', f.geld < 0 && !f.frei); }
@@ -686,9 +686,10 @@ function bild(ts) {
 function los(d) {
   SYS = speicher.get('sys') === 'N' ? 'N' : 'L'; $('sysN').checked = SYS === 'N'; zeigMenu(true); setTempo(5);
   if (d?.s) return mitLaden(() => { try { lade(d.s.sz, d.s); zeigMenu(false); } catch { demo(); } });
-  setTimeout(() => { tafel(); if (!g) MOBIL || schmal() ? weltStart() : mitLaden(() => { if (!g) { demo(); zeigMenu(true); } }, true); }, 250); // am Handy verdeckt das Menü die Landschaft, darum nur vorbereiten
+  setTimeout(() => { tafel(); if (!g) MOBIL || schmal() ? (weltStart(), vorbereiten()) : mitLaden(() => { if (!g) { demo(); zeigMenu(true); } }, true); }, 250); // am Handy verdeckt das Menü die Landschaft, darum nur vorbereiten
 }
-function demo() { lade('demo'); Object.assign(W.k, START); for (let i = 0; i < 1500; i++) g.schritt(.5); $('menu').classList.remove('leer'); }
+function vorbereiten() { const G = new Gelaende(TESTSTAND.s.netz.gel, true), n = () => { if (!g && G.reihen(12)) setTimeout(n, 20); }; setTimeout(n, 400); } // Gelände der Testlandschaft in Häppchen rechnen, während das Menü offen ist
+function demo() { lade('demo'); Object.assign(W.k, START); $('menu').classList.remove('leer'); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => laeuft ? { s: sichern() } : {}); hot?.ready ? hot.ready(los) : los(hot?.data ?? {});
 window.K = { ZE, lade: (...a) => { weltStart(); lade(...a); if (!rollt) { rollt = true; requestAnimationFrame(bild); } }, geaendert, sichern, ansage, zentrum, marke: () => { const M = lehrMarken(), m = M[(lehrM + M.length * 9 - 1) % M.length]; return m && W.schirm(m.x, m.y, m.z); }, get g() { return g; }, get W() { return W; }, klick, werkzeug, opt, setTempo, get start() { return start; } };
 }

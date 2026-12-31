@@ -199,9 +199,10 @@ class Netz {
       let f = 0, b = 0; for (const [c, o] of kette) for (const g of c.sig) if (g.kind !== 'V') g.dir * o > 0 ? f++ : b++;
       for (const [c, o] of kette) c.falsch = f && !b ? -o : b && !f ? o : 0;
     }
-    for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
-      const a = E[i], b = E[j];
-      if (a.bb[0] > b.bb[2] || b.bb[0] > a.bb[2] || a.bb[1] > b.bb[3] || b.bb[1] > a.bb[3]) continue;
+    const R = E.map((e, i) => i).sort((i, j) => E[i].bb[0] - E[j].bb[0]), nah = []; // von West nach Ost: nur Gleise vergleichen, die sich überlappen können
+    for (let u = 0; u < R.length; u++) { const i = R[u], A = E[i].bb; for (let v = u + 1; v < R.length; v++) { const j = R[v], B = E[j].bb; if (B[0] > A[2]) break; if (A[1] <= B[3] && B[1] <= A[3]) nah.push(i < j ? i * 65536 + j : j * 65536 + i); } }
+    for (const k of nah.sort((a, b) => a - b)) {
+      const a = E[k / 65536 | 0], b = E[k % 65536];
       if (a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b) continue;
       const x = Netz.schnitt(a, b); if (x && Math.abs(Netz.at(a, x[0]).z - Netz.at(b, x[1]).z) < LICHT - .5) { a.kreuz.push([x[0], b.id, x[1]]); b.kreuz.push([x[1], a.id, x[0]]); }
     }

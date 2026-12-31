@@ -25,13 +25,14 @@ Object.assign(Welt.prototype, {
   },
   prellBau(N, add) { const L = this.gleisenden(N); this.prellI = null; if (!L.length) return; this.gPrell ||= (() => { const g = new Geo(); this.prellForm(g); return g.bau(); })(); const I = this.prellI = new THREE.InstancedMesh(this.gPrell, this.mBau, L.length), O = new THREE.Object3D(); O.rotation.order = 'YZX'; L.forEach((p, i) => { O.position.set(p.x, p.z, p.y); O.rotation.set(0, -p.a, Math.atan(p.st)); O.updateMatrix(); I.setMatrixAt(i, O.matrix); }); I.castShadow = I.receiveShadow = true; I.userData.fest = 1; add(I); },
   /* ---------- Eisenbahnbrücken: Steinviadukt, Betonviadukt, Stahlfachwerk ---------- */
-  brueckenBau(N, P, add, tief) {
+  *brueckenBau(N, P, add, tief) {
+    const pause = takter();
     const stein = new Geo(), bau = new Geo(), fertig = [], da = new Set(), T = []; this.trog = new Map(); this.brLage = [];
     for (const e of N.edges.values()) for (const a of N.abschnitte(e)) if (a.t === 2) T.push({ e, a: a.a, b: a.b, k: e.id + ':' + a.a.toFixed(1) });
     const amKnoten = (e, ende) => { // Fortsetzung über einen Knoten ohne Weiche
       const n = N.nodes.get(ende ? e.b : e.a), s = ende ? e.sb : e.sa; if (!n || n.ends[s].length !== 1 || n.ends[1 - s].length !== 1) return null; const f = n.ends[1 - s][0][0], vorn = f.a === n.id && f.sa === 1 - s, t = T.find(t => t.e === f && (vorn ? t.a < .1 : t.b > f.len - .1)); return t && f !== e && (t.e.br || 0) === (e.br || 0) ? { t, vorn } : null; };
     for (const t0 of T) {
-      if (da.has(t0.k)) continue; da.add(t0.k); let K = [{ ...t0, d: 1 }]; // Abschnitte beidseits anhängen
+      if (pause()) yield; if (da.has(t0.k)) continue; da.add(t0.k); let K = [{ ...t0, d: 1 }]; // Abschnitte beidseits anhängen
       for (;;) { const l = K[K.length - 1], am = l.d > 0 ? l.b > l.e.len - .1 : l.a < .1, r = am && amKnoten(l.e, l.d > 0); if (!r || da.has(r.t.k)) break; da.add(r.t.k); K.push({ ...r.t, d: r.vorn ? 1 : -1 }); }
       for (;;) { const l = K[0], am = l.d > 0 ? l.a < .1 : l.b > l.e.len - .1, r = am && amKnoten(l.e, l.d < 0); if (!r || da.has(r.t.k)) break; da.add(r.t.k); K.unshift({ ...r.t, d: r.vorn ? -1 : 1 }); }
       let len = 0; for (const k of K) { k.o = len; len += k.b - k.a; } if (len < 3) continue;

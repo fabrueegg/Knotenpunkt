@@ -6,13 +6,16 @@ const TUNNEL_AB = 9, BRUECKE_AB = 7;
 const RAST = { d: 50, x0: -8000, y0: -6000, nx: 321, ny: 241 };
 const rasterVon = p => p?.W ? { d: 50, x0: -p.W, y0: -p.B, nx: p.W / 25 + 1, ny: p.B / 25 + 1 } : RAST; // grosse Karten: W und B sind die halbe Breite und Höhe
 const glatt = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+const takter = (ms = 7) => { let t = performance.now(); return () => { const n = performance.now(); if (n - t < ms) return false; t = n; return true; }; }; // meldet, wann ein Bauschritt lang genug war
+const UMFELD = new WeakMap();
+const zk = (i, j) => (i + 8192) * 16384 + j + 8192, zi = k => Math.floor(k / 16384) - 8192, zj = k => k % 16384 - 8192; // Rasterfeld als Zahl: viel schneller zu suchen als ein Text
 class Gelaende {
-  constructor(p) {
+  constructor(p, nurAnfang) {
     this.p = p; this.v = 0; this.R = rasterVon(p); this.fl = []; const k = JSON.stringify(p);
-    this.b = Gelaende.cache.get(k);
-    if (!this.b) { const R = this.R, b = this.b = new Float32Array(R.nx * R.ny); if (p) for (let j = 0, i = 0; j < R.ny; j++) for (let q = 0; q < R.nx; q++) b[i++] = this.basis(R.x0 + q * R.d, R.y0 + j * R.d); Gelaende.cache.clear(); Gelaende.cache.set(k, b); }
-    this.g = this.b;
+    let c = Gelaende.cache.get(k); if (!c) { c = { b: new Float32Array(this.R.nx * this.R.ny), j: p ? 0 : this.R.ny }; if (p) { while (Gelaende.cache.size > 1) Gelaende.cache.delete(Gelaende.cache.keys().next().value); Gelaende.cache.set(k, c); } }
+    this.b = this.g = c.b; this.c = c; if (!nurAnfang) this.reihen(1e9);
   }
+  reihen(n) { const { c, R } = this, b = c.b; for (; c.j < R.ny && n-- > 0; c.j++) for (let q = 0, i = c.j * R.nx; q < R.nx; q++) b[i++] = this.basis(R.x0 + q * R.d, R.y0 + c.j * R.d); return c.j < R.ny; } // auch in Häppchen, solange das Menü offen ist
   hash(i, j) { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(this.p?.s || 1, 144269); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
   rausch(x, y) { const i = Math.floor(x), j = Math.floor(y), u = glatt(x - i), v = glatt(y - j), a = this.hash(i, j), b = this.hash(i + 1, j), c = this.hash(i, j + 1), d = this.hash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
   grat(x, y) { let s = 0, a = .5, w = 1; for (let o = 0; o < 5; o++) { const n = 1 - Math.abs(2 * this.rausch(x, y) - 1); s += n * n * a * w; w = Math.min(1, n * 1.5); x = x * 2.07 + 17; y = y * 2.07 + 5; a *= .5; } return s; }
@@ -24,12 +27,13 @@ class Gelaende {
     for (const [k, v] of [[p.nord, -u], [p.sued, u]]) if (k) { const t = glatt((v - k[0]) / (k[1] - k[0])); if (t) h += t * k[2] * (.18 + 1.15 * this.grat(x / G + 40, y / G + 40)) + t * t * k[2] * .12; }
     const r = glatt((Math.abs(x) - (p.W ? p.W - 700 : 7300)) / 4500); if (r) h += r * 650 * (.25 + this.grat(x / G + 40, y / G + 40)) * glatt((Math.abs(u) - 300) / 2500);
     if (p.taeler) for (const T of p.taeler) { // Seitentäler: Linienzug [x, y, Talbodenhöhe] mit halber Breite b
-      let d = 1e9, f = 0; for (let i = 1; i < T.P.length; i++) { const [ax, ay, ah] = T.P[i - 1], [bx, by, bh] = T.P[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), q = Math.hypot(ax + dx * t - x, ay + dy * t - y); if (q < d) { d = q; f = ah + (bh - ah) * t; } }
-      const w = 1 - glatt((d - T.b) / (T.r || T.b * 2.6)); if (w > 0) h += (f + (this.fbm(x / 500 + 3, y / 500) - .5) * (T.n ?? 9) - h) * w;
+      let F = UMFELD.get(T); if (!F) UMFELD.set(T, F = Gelaende.umfeld(T)); if (x < F[0] || y < F[1] || x > F[2] || y > F[3]) continue; let d = 1e18, f = 0; for (let i = 1; i < T.P.length; i++) { const [ax, ay, ah] = T.P[i - 1], [bx, by, bh] = T.P[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), X = ax + dx * t - x, Y = ay + dy * t - y, q = X * X + Y * Y; if (q < d) { d = q; f = ah + (bh - ah) * t; } }
+      const w = 1 - glatt((Math.sqrt(d) - T.b) / (T.r || T.b * 2.6)); if (w > 0) h += (f + (this.fbm(x / 500 + 3, y / 500) - .5) * (T.n ?? 9) - h) * w;
     }
     const S = p.see; if (S) { const e = Math.hypot((x - S.x) / S.rx, (y - S.y) / S.ry), t = 1 - glatt((e - .84) / .3); h = Math.max(h, -.3); h += (-8 - h) * t; }
     return h;
   }
+  static umfeld(T) { const w = T.b + (T.r || T.b * 2.6), X = T.P.map(p => p[0]), Y = T.P.map(p => p[1]); return [Math.min(...X) - w, Math.min(...Y) - w, Math.max(...X) + w, Math.max(...Y) + w]; } // ausserhalb wirkt das Tal nicht
   planie(stationen, seen = [], plaetze = []) { // Stationen einebnen, Stauseen ausheben
     this.v++; this.fl = seen; if (!seen.length && !plaetze.length && !stationen.some(s => s.pl)) { this.g = this.b; return; } const g = this.g = this.b.slice(), R = this.R;
     const um = (x, y, r, f) => { for (let j = Math.max(0, Math.ceil((y - r - R.y0) / R.d)); j < Math.min(R.ny, (y + r - R.y0) / R.d); j++) for (let i = Math.max(0, Math.ceil((x - r - R.x0) / R.d)); i < Math.min(R.nx, (x + r - R.x0) / R.d); i++) f(j * R.nx + i, R.x0 + i * R.d, R.y0 + j * R.d); };
@@ -42,7 +46,7 @@ class Gelaende {
     for (const s of plaetze) um(s.x, s.y, 160 + (s.r || 0), (q, X, Y) => { g[q] += (s.z - g[q]) * (1 - glatt((Math.hypot(X - s.x, Y - s.y) - 72 - (s.r || 0)) / 85)); });
   }
   static ell(s, x, y) { const c = Math.cos(s.a), k = Math.sin(s.a), dx = x - s.x, dy = y - s.y; return Math.hypot((dx * c + dy * k) / s.rx, (dy * c - dx * k) / s.ry); } // 1 am Ufer
-  seeBei(x, y, r = 1) { for (const s of this.fl) if (Gelaende.ell(s, x, y) < r) return s; return null; }
+  seeBei(x, y, r = 1) { for (const s of this.fl) { const m = Math.max(s.rx, s.ry) * r; if (Math.abs(x - s.x) < m && Math.abs(y - s.y) < m && Gelaende.ell(s, x, y) < r) return s; } return null; }
   hb(x, y) { const R = this.R, i = Math.max(0, Math.min(R.nx - 1, Math.round((x - R.x0) / R.d))), j = Math.max(0, Math.min(R.ny - 1, Math.round((y - R.y0) / R.d))); return this.b[j * R.nx + i]; } // gewachsener Boden, grob
   h(x, y, g = this.g) { // exakt wie die Dreiecke im Geländenetz
     const R = this.R; let u = (x - R.x0) / R.d, v = (y - R.y0) / R.d; u = Math.max(0, Math.min(R.nx - 1.001, u)); v = Math.max(0, Math.min(R.ny - 1.001, v));

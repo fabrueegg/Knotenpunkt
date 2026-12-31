@@ -34,10 +34,12 @@ const Welt2 = {
     const K = []; for (const e of N.edges.values()) for (const [s, fid, t] of e.kreuz) { if (fid < e.id) continue; const f = N.edges.get(fid), p = Netz.at(e, s), q = Netz.at(f, t), w = Math.abs(Math.sin(p.a - q.a)) || .05, l = Math.min(45, 2.72 / w), r = Math.cos(p.a - q.a) >= 0 ? 1 : -1; rein(e, s - l, s + l, false); rein(f, t - l, t + l, false); K.push({ e, s, f, t, r, l }); }
     return { Z, K, ohne };
   },
-  weichenBau(N, Zo, sch, add, put) {
+  *weichenBau(N, Zo, sch, add, put) {
+    const pause = takter(), wei = [];
     const holz = [], H = '#d6dade', R = '#5b3d2c', schiene = (g, t, o, a, b, vers, pk) => { if (b - a < .1) return; const n = Math.max(1, Math.ceil((b - a) / 1.6)), re = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, p = pk(t.e, t.r, u), O = o + (vers ? vers(u) : 0), nx = -Math.sin(p.a), ny = Math.cos(p.a); re.push([[-.11, 0, R], [-.05, .17, H], [.05, .17, H], [.11, 0, R]].map(([d, y, f]) => g.v(p.x + nx * (O + d), p.z + y, p.y + ny * (O + d), 0, 0, f))); } g.streifen(re); };
-    const schwelle = (p, q) => { const x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, a = p.a + norm(q.a - p.a) / 2; holz.push([x, (p.z + q.z) / 2 + .005, y, a, .27, .16, Math.hypot(p.x - q.x, p.y - q.y) + 2.6]); }; this.wei = [];
+    const schwelle = (p, q) => { const x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, a = p.a + norm(q.a - p.a) / 2; holz.push([x, (p.z + q.z) / 2 + .005, y, a, .27, .16, Math.hypot(p.x - q.x, p.y - q.y) + 2.6]); };
     for (const { n, T, P, pk } of Zo.Z) {
+      if (pause()) yield;
       const mz = Math.max(...T.map(t => t.z)); for (let u = .3; u < mz; u += .62) { const L = T.filter(t => t.z > u); if (L.length) schwelle(pk(L[0].e, L[0].r, u), pk(L[L.length - 1].e, L[L.length - 1].r, u)); }
       T.forEach((t, i) => { if (!i) schiene(sch, t, -.76, 0, t.z, null, pk); if (i === T.length - 1) schiene(sch, t, .76, 0, t.z, null, pk); });
       for (const w of P) {
@@ -47,9 +49,10 @@ const Welt2 = {
         for (const lage of [0, 1]) { const g = new Geo(); for (const [t, o, i] of [[A, .76, 0], [B, -.76, 1]]) { const zu = i === lage, k = -Math.sign(o); schiene(g, t, o, .3, bl, u => k * (zu ? .07 : .22) * (1 - u / bl), pk); } const m = new THREE.Mesh(g.bau(), this.mSch); m.visible = lage === 0; add(m); M.push(m); }
         const p = pk(T[0].e, T[0].r, 1.2), a = p.a; put(p.x - Math.sin(a) * 2.1 * -1 * -1, p.z + .12, p.y + Math.cos(a) * 2.1, a, 1.1, .45, .55, '#c9a227'); put(p.x - Math.sin(a) * 1, p.z + .08, p.y + Math.cos(a) * 1, a, .12, .08, 2.2, '#3c4045');
         const c = pk(A.e, A.r, w.m), d = pk(B.e, B.r, w.m); if (w.m < Math.min(A.e.len, B.e.len) * .49) for (const [y, f2] of [[.12, '#f4f4f0'], [.36, '#d8232a']]) put((c.x + d.x) / 2, c.z - .1 + y, (c.y + d.y) / 2, a, .22, .24, .22, f2); // Grenzzeichen
-        this.wei.push({ n: n.id, a: A.e.id, b: B.e.id, M, z: 0 });
+        wei.push({ n: n.id, a: A.e.id, b: B.e.id, M, z: 0 });
       }
     }
+    yield; this.wei = wei;
     for (const { e, s, f, t, r, l } of Zo.K) for (let u = -l; u <= l; u += .62) { const x = s + u, y = t + r * u; if (x < 0 || x > e.len || y < 0 || y > f.len) continue; const p = Netz.at(e, x), q = Netz.at(f, y); if (r < 0) q.a += Math.PI; schwelle(p, q); }
     const O = new THREE.Object3D(), I = new THREE.InstancedMesh(this.gB, this.mHolz ||= new THREE.MeshLambertMaterial({ color: '#84705c' }), Math.max(1, holz.length)); holz.forEach((h, i) => { O.position.set(h[0], h[1], h[2]); O.rotation.set(0, -h[3], 0); O.scale.set(h[4], h[5], h[6]); O.updateMatrix(); I.setMatrixAt(i, O.matrix); }); I.count = holz.length; I.receiveShadow = true; I.userData.fest = 1; this.holz = add(I);
   },
@@ -66,17 +69,17 @@ const Welt2 = {
   unterStrasse(x, y) { // Bach verschwindet nur dort unter der Strasse, wo keine Brücke steht
     if (!this.nahStrasse(x, y) || this.strasseNeben(x, y) > .6) return false; const i = Math.floor(x / 20), j = Math.floor(y / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.sP.get((i + a + 8192) * 16384 + j + b + 8192) || []) if (q[3]?.bb?.some(k => k.q.some(q => Math.hypot(q.x - x, q.y - y) < (k.s1 - k.s0) / 2 + 3))) return false; return true;
   },
-  strassenBau(N, add, put) {
-    const S = this.str; if (S.max === undefined) S.max = MOBIL ? 55 : 130; S.neu(N); this.strassenNetz(N, add, put); if (S.ue.length !== this.sch.length / 2) console.warn('Bahnübergänge', S.ue.length, this.sch.length);
+  *strassenBau(N, add, put) {
+    const S = this.str; if (S.max === undefined) S.max = MOBIL ? 55 : 130; yield* S.neuFolge(N); yield; yield* this.strassenNetz(N, add, put); if (S.ue.length !== this.sch.length / 2) console.warn('Bahnübergänge', S.ue.length, this.sch.length);
   },
-  strassenNetz(N, add, put) {
+  *strassenNetz(N, add, put) {
     const S = this.str, sk = (i, j) => (i + 8192) * 16384 + j + 8192; this.fleckStrasse();
     this.mStr ||= [0, 1, 2, 3].map(a => { const m = this.breit(new THREE.MeshLambertMaterial({ map: texStrasse(a), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }), this.uS, '1.1'); return a === 2 ? m : this.asphalt(m); }); this.mRand ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     if (this.sPv !== S.v || !this.sP) { this.sPv = S.v; const zelle = this.sZ = new Set(), pz = this.sP = new Map(), rein = (x, y, q) => { const k = sk(Math.floor(x / 20), Math.floor(y / 20)); (pz.get(k) || pz.set(k, []).get(k)).push(q); }, voll = (x, y) => { const X = Math.round(x / 10), Y = Math.round(y / 10); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) zelle.add(sk(X + a, Y + c)); };
       for (const w of S.wege) { w.P.forEach((p, i) => { rein(p.x, p.y, [p.x, p.y, w.b, w, i]); voll(p.x, p.y); }); w.eckR = null; }
       for (const K of S.kreisel) for (let i = 0; i < 9; i++) { const r = i ? 11 : 0, x = K.x + Math.cos(i) * r, y = K.y + Math.sin(i) * r; rein(x, y, [x, y, 8, null]); voll(x, y); }
       for (const { platz: q } of S.orte) if (q) for (let u = -q.l / 2 + 4; u < q.l / 2; u += 7) for (let v = -q.b / 2 + 4; v < q.b / 2; v += 7) { const x = q.x + Math.cos(q.a) * u - Math.sin(q.a) * v, y = q.y + Math.sin(q.a) * u + Math.cos(q.a) * v; rein(x, y, [x, y, 4.5, null]); zelle.add(sk(Math.round(x / 10), Math.round(y / 10))); } }
-    this.strNah = []; for (const [k, W] of this.wegGr) this.stueck('str' + k, W.map(w => w.siegel).join(), [this.strNah], put, put => { for (const w of W) for (const p of w.P) this.frage(p.x, p.y); this.wegeBau(N, W, S.kn.filter(q => q.w.gr === k), S.kreisel.filter(q => q.arme[0].w.gr === k), add, put); });
+    this.strNah = []; for (const [k, W] of this.wegGr) { yield; this.stueck('str' + k, W.map(w => w.siegel).join(), [this.strNah], put, put => { for (const w of W) for (const p of w.P) this.frage(p.x, p.y); this.wegeBau(N, W, S.kn.filter(q => q.w.gr === k), S.kreisel.filter(q => q.arme[0].w.gr === k), add, put); }); } yield;
     this.stueck('platz', JSON.stringify(S.orte.map(o => [o.k, o.name || N.stations.get(o.k)?.name, o.platz, o.tore?.map(t => [t.x, t.y, t.a])])), [this.strNah], put, () => this.platzBild(N, add));
     this.uebergaenge(N, add, put);
   },

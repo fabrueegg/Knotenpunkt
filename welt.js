@@ -103,10 +103,17 @@ class Welt {
   }
 
   /* ---------- Netz neu aufbauen ---------- */
-  bauNetz(N) {
-    this.netzV = (this.netzV || 0) + 1;
+  /* Das Netzbild entsteht in Schritten. Beim Laden laufen sie am Stück, beim Bauen verteilt auf die nächsten Bilder:
+     Das neue Gleis ist sofort zu sehen, das bisherige Bild bleibt stehen, bis alles Übrige fertig ist. */
+  bauNetz(N) { this.bauFertig(); for (const _ of this.bauFolge(N)); }
+  bauStart(N) { this.bauFertig(); this.lauf = this.bauFolge(N); this.lauf.next(); this.verstecke(); }
+  bauTakt(ms) { const t = performance.now(); do { if (this.lauf.next().done) { this.lauf = null; return true; } } while (performance.now() - t < ms); this.verstecke(); return false; }
+  bauFertig() { if (!this.lauf) return false; while (!this.lauf.next().done); this.lauf = null; return true; }
+  verstecke() { for (const o of this.netzG.children) if (!o.userData.da) { o.userData.da = 1; if (o.userData.ab !== 'gleis') o.traverse(m => { this.neuV.push([m, m.layers.mask]); m.layers.mask = 0; }); } } // Halbfertiges noch nicht zeigen
+  *bauFolge(N) {
+    this.netzV = (this.netzV || 0) + 1; const bisher = this.netzG; for (const o of bisher.children) o.userData.da = 1; this.neuV = []; this.wegL = []; // Abgelöstes bleibt bis zum Schluss stehen
     this.gelaende(N);
-    this.fleckStart(N); for (const o of [...this.netzG.children]) { this.netzG.remove(o); if (o.userData.ab) continue; this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
+    this.fleckStart(N); this.S.add(this.netzG = new THREE.Group());
     const E = [...N.edges.values()], add = (m, o) => { if (o) m.renderOrder = o; m.frustumCulled = false; this.netzG.add(m); return m; };
     // Stützpunkte je Gleis
     const Z = 8, hash = new Map(), hk = (i, j) => (i + 4096) * 8192 + j + 4096, P = new Map(), Zo = this.zonen(N); this.tun.clear();
@@ -119,7 +126,7 @@ class Welt {
     let bett, kies, sch, bau, stein, deck, unter = []; const box = [], put = (x, y, z, a, sx, sy, sz, f) => box.push([x, y, z, a, sx, sy, sz, f]);
     const zelle = new Set(), K = 14, tief = (x, y, z) => { for (const q of this.tiefer(hash, Z, x, y)) if (q.z < z - 4) return true; return false; };
     const frei = this.endN = new Map(this.gleisenden(N).map(q => [q.n, q]));
-    for (const L of P.values()) { let v = ''; for (const p of L) if (p.t !== 1) { const X = Math.round(p.x / K), Y = Math.round(p.y / K), k = X + ',' + Y; if (k === v) continue; v = k; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) zelle.add((X + a) + ',' + (Y + b)); } }
+    for (const L of P.values()) { let v = ''; for (const p of L) if (p.t !== 1) { const X = Math.round(p.x / K), Y = Math.round(p.y / K), k = zk(X, Y); if (k === v) continue; v = k; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) zelle.add(zk(X + a, Y + b)); } }
     // Gleise in Gruppen nach Gegend: neu gebaut wird nur, wo sich ein Gleis oder ein Nachbar geändert hat
     const alles = unter = [], alt = this.glC || new Map(), glC = this.glC = new Map(), fp = new Map(), GR = new Map(); for (const e of E) { const L = P.get(e.id); let h = 7; const m = v => { h = (Math.imul(h, 31) + (v * 100 | 0)) | 0; }, F = [1e9, 1e9, -1e9, -1e9]; for (const p of L) { m(p.x); m(p.y); m(p.z); m(p.H); m(p.t); m(p.s); for (const z of p.oh) { m(z.a); m(z.b); m((z.w ? 1 : 0) + (z.i ? 2 + (z.i[0] ? 4 : 0) + (z.i[1] ? 8 : 0) : 0)); } if (p.x < F[0]) F[0] = p.x; if (p.y < F[1]) F[1] = p.y; if (p.x > F[2]) F[2] = p.x; if (p.y > F[3]) F[3] = p.y; } for (const q of e.halte) { m(q.s0); m(q.s1); m(q.side); } m(frei.has(e.a) ? 1 : 0); m(frei.has(e.b) ? 1 : 0); fp.set(e.id, { h, F }); const q = L[L.length >> 1], k = Math.floor(q.x / 3000) + ',' + Math.floor(q.y / 3000); (GR.get(k) || GR.set(k, []).get(k)).push(e); }
     for (const [gk, EE] of GR) {
@@ -169,17 +176,20 @@ class Welt {
       const d = new Geo(); for (const l of deck) { if (l.length < 2) continue; const re = l.map(p => { const w = p.s2 ? [p.s2[0].w, p.s2[1].w] : [4, 4], o = [-w[0], -w[0] * .5, 0, w[1] * .5, w[1]]; return o.map(k => { const x = p.x + p.nx * k, y = p.y + p.ny * k; return d.v(x, N.H(x, y) + .28, y); }); }); d.streifen(re); } if (d.p.length) { const dg = d.bau(); for (const [t, o] of [[this.mD1, -9], [this.mD2, -8]]) { const m = add(new THREE.Mesh(dg, t), o); m.userData.ab = 'gleis'; netze.push(m); } }
       alles.push(...unter); const z = new Set(); for (const e of EE) for (const p of P.get(e.id)) this.fleckAuf(p.x, p.y, 30, z); glC.set(gk, { sig, z, netze, unter, box: box.slice(b0), P: EE.map(e => [e.id, P.get(e.id)]) });
     }
-    for (const c of alt.values()) this.abWeg(c); unter = alles;
+    for (const c of alt.values()) this.abWeg(c); unter = alles; yield;
     if (E.length) {
-      sch = new Geo(); this.weichenBau(N, Zo, sch, add, put); if (sch.p.length) add(new THREE.Mesh(sch.bau(), this.mSch));
+      sch = new Geo(); yield* this.weichenBau(N, Zo, sch, add, put); if (sch.p.length) add(new THREE.Mesh(sch.bau(), this.mSch));
       const u = add(new THREE.Mesh(this.bandGeo(unter), this.mUnter), 5); u.userData.unter = 1;
     }
-    this.prellBau(N, add);
+    this.prellBau(N, add); yield;
     { const G = this.glZ = new Map(); for (const l of hash.values()) for (const p of l) { if (p.t === 1) continue; const k = Math.floor(p.x / 24) * 4096 + Math.floor(p.y / 24); (G.get(k) || G.set(k, []).get(k)).push(p); } this.gleisFrage(zelle, K); }
-    this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.drehBau(N, add, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K))); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
-    this.fahrleitung(N, E, P, add); this.fleckGleis(zelle, 'flG2');
-    this.orte(N, put, box, add); this.baeume(N); this.fleckEnde();
-    this.teilen(); this.sm.clear(); this.sigK = null;
+    yield* this.strassenBau(N, add, put); if (!E.length) this.wei = []; yield* this.brueckenBau(N, P, add, tief); yield; this.drehBau(N, add, (x, y) => zelle.add(zk(Math.round(x / K), Math.round(y / K)))); this.stromBau(N, add, put, (x, y) => zelle.add(zk(Math.round(x / K), Math.round(y / K))));
+    yield; this.fahrleitung(N, E, P, add); this.fleckGleis(zelle, 'flG2'); yield;
+    yield* this.orte(N, put, box, add); yield* this.baeume(N); this.fleckEnde(); yield;
+    yield* this.teilen(); // ab hier ohne Unterbruch: Altes weg, Neues zeigen
+    for (const [m, l] of this.neuV) if (!m.userData.teile && !m.userData.ganz) m.layers.mask = l; this.neuV = []; { const L = this.wegL; this.wegL = null; for (const c of L) this.abWeg(c); }
+    this.S.remove(bisher); for (const o of [...bisher.children]) { bisher.remove(o); if (o.userData.ab) continue; this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
+    this.stoffV = -1; this.sm.clear(); this.sigK = null;
     for (const g of N.signals.values()) { const o = new THREE.Object3D(); this.sm.set(g.id, o); this.stelle(o, N.edges.get(g.e), g.s, g.dir); }
   }
   *tiefer(hash, Z, x, y) { const i = Math.floor(x / Z), j = Math.floor(y / Z); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) yield* hash.get((i + a + 4096) * 8192 + j + b + 4096) || []; }

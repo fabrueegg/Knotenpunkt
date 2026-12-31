@@ -38,7 +38,7 @@ const Kacheln = {
     for (const [A, B] of [[st, v.st], [v.st, st]]) for (const [id, q] of A) if (B.get(id)?.k !== q.k) this.fleckAuf(q.s.x, q.s.y, q.s.r);
   },
   fleckMenge(name, neu, wo) { const alt = this[name]; this[name] = new Map(neu); if (this.fleckAlles || !alt) return; for (const [k, h] of neu) if (alt.get(k) !== h) wo(k); for (const k of alt.keys()) if (!neu.has(k)) wo(k); },
-  fleckGleis(zelle, name) { this.fleckMenge(name, new Map([...zelle].map(k => [k, 1])), k => { const q = k.indexOf(','); this.fleckAuf(+k.slice(0, q) * 14, +k.slice(q + 1) * 14); }); },
+  fleckGleis(zelle, name) { this.fleckMenge(name, new Map([...zelle].map(k => [k, 1])), k => this.fleckAuf(zi(k) * 14, zj(k) * 14)); },
   wegSiegel(w) {
     let h = 7; const m = v => { h = (Math.imul(h, 31) + (v * 100 | 0)) | 0; }, t = v => { for (const c of String(v)) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; }; for (const p of w.P) { m(p.x); m(p.y); m(p.z); m((p.weg ? 1 : 0) + (p.br ? 2 : 0) + (p.tief ? 4 : 0) + (p.unter ? 8 : 0) + (p.bb ? 16 : 0)); }
     m(w.b); t([w.art, w.haupt, w.kern, w.ort, w.hof, w.eigen]); for (const k of w.bb || []) { m(k.s0); m(k.s1); } for (const k of w.L) { t(k.art); m(k.s0); m(k.s1); m(k.ab || 0); for (const q of k.T) { m(q.x); m(q.y); m(q.z); m(q.ra); m(q.w); } } for (const k of w.kr) { m(k.s); m(k.K.x); m(k.K.z); m(k.K.arme.length); } for (const k of w.ka) { t(k ? k.o.key : 0); if (k) { m(k.s); m(k.mitte ? 1 : 0); m(k.o.b); } } for (const s of w.halte) m(s); return h;
@@ -54,33 +54,36 @@ const Kacheln = {
     const netze = this.netzG.children.slice(n0), neu = { sig, z, gen: this.netzV, netze, box, listen: listen.map((l, i) => Array.prototype.slice.call(l, L[i])) }; for (const o of netze) o.userData.ab = name; C.set(name, neu); return { alt: c, neu, gleich: false };
   },
   fleckEnde() { for (const [k, c] of this.stC || []) if (c.gen !== this.netzV) { this.abWeg(c); this.stC.delete(k); } this.fleckOk = true; },
-  abWeg(c) { for (const o of c.netze) { this.netzG.remove(o); this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); } },
+  abWeg(c) { if (this.wegL) return void this.wegL.push(c); for (const o of c.netze) { o.removeFromParent(); this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); } },
   gleisFrage(zelle, K) { // Abfragen ans Gleisnetz
-    this.nahGleis = (x, y) => { if (this.frageZ) this.frage(x, y); return zelle.has(Math.round(x / K) + ',' + Math.round(y / K)); }; const S = new Map(); for (const [k, L] of this.glZ) { let h = 0; for (const p of L) h = (Math.imul(h, 31) + (p.x * 50 | 0) * 7 + (p.y * 50 | 0) * 13 + (p.z * 50 | 0)) | 0; S.set(k, h); }
+    this.nahGleis = (x, y) => { if (this.frageZ) this.frage(x, y); return zelle.has(zk(Math.round(x / K), Math.round(y / K))); }; const S = new Map(); for (const [k, L] of this.glZ) { let h = 0; for (const p of L) h = (Math.imul(h, 31) + (p.x * 50 | 0) * 7 + (p.y * 50 | 0) * 13 + (p.z * 50 | 0)) | 0; S.set(k, h); }
     this.fleckMenge('flS', S, k => { const X = Math.floor((k + 2048) / 4096); this.fleckAuf(X * 24 + 12, (k - X * 4096) * 24 + 12); }); this.fleckGleis(zelle, 'flG');
   },
   teilenWeg(o) { for (const c of o.userData.teile || []) { if (c.isInstancedMesh) c.dispose(); else c.geometry.dispose(); } o.userData.teile = null; },
-  teilen() { // nach jedem Neubau des Netzes
-    const T = [], je = new Map(), leer = this.gLeer ||= new THREE.BufferGeometry();
-    for (const o of [...this.netzG.children]) {
-      if (o.userData.teile) { T.push(o); continue; } if (o.userData.ganz) { T.push(o); continue; }
-      if (!o.geometry?.attributes?.position || o.frustumCulled && o.material !== this.mMark || o === this.arme || o === this.blink || o === this.segel || o === this.schiff || Array.isArray(o.material)) continue;
-      const g = o.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3, halter = L => { for (const c of L) { c.castShadow = o.castShadow; c.receiveShadow = o.receiveShadow; c.renderOrder = o.renderOrder; c.matrixAutoUpdate = false; c.layers.mask = 0; c.visible = false; o.add(c); } o.userData.teile = L; o.layers.mask = 0; T.push(o); };
+  *teilen() { // nach jedem Neubau des Netzes
+    const pause = takter(), T = [], je = new Map(), leer = this.gLeer ||= new THREE.BufferGeometry(), da = o => o.userData.teile || o.userData.ganz, spaet = [];
+    for (const o of [...this.netzG.children]) { if (da(o)) continue; if (o.userData.ab === 'gleis') { spaet.push(o); continue; } if (pause()) yield; this.zerlege(o, je, leer); }
+    for (const o of this.netzG.children) for (const c of o.userData.teile || (o.userData.ganz ? [o] : [])) { if (pause()) yield; inhalt(c); }
+    yield; for (const o of spaet) this.zerlege(o, je, leer); // neue Gleise sind schon zu sehen, darum erst jetzt, ohne Unterbruch bis zum Schluss
+    for (const o of this.netzG.children) if (da(o)) T.push(o);
+    this.buendeln(T);
+    this.S.matrixAutoUpdate = false; for (const G of [this.netzG, this.landG, this.sigG, this.bundG]) { G.matrixWorldAutoUpdate = false; G.updateMatrixWorld(true); } // Festes nicht in jedem Bild neu berechnen
+  },
+  zerlege(o, je, leer) { // ein Objekt in Kacheln teilen
+      if (!o.geometry?.attributes?.position || o.frustumCulled && o.material !== this.mMark || o === this.arme || o === this.blink || o === this.segel || o === this.schiff || Array.isArray(o.material)) return;
+      const g = o.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3, halter = L => { for (const c of L) { c.castShadow = o.castShadow; c.receiveShadow = o.receiveShadow; c.renderOrder = o.renderOrder; c.matrixAutoUpdate = false; c.layers.mask = 0; c.visible = false; o.add(c); } o.userData.teile = L; o.layers.mask = 0; };
       if (o.isLineSegments) {
-        const K = TEIL.G, P = g.attributes.position.array, Z = new Map(); if (g.index || P.length < 6000) continue; for (let i = 0; i < P.length; i += 6) { const k = Math.floor(P[i] / K) * 4096 + Math.floor(P[i + 2] / K); (Z.get(k) || Z.set(k, []).get(k)).push(P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5]); }
+        const K = TEIL.G, P = g.attributes.position.array, Z = new Map(); if (g.index || P.length < 6000) return; for (let i = 0; i < P.length; i += 6) { const k = Math.floor(P[i] / K) * 4096 + Math.floor(P[i + 2] / K); (Z.get(k) || Z.set(k, []).get(k)).push(P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5]); }
         halter([...Z.values()].map(l => { const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); h.computeBoundingSphere(); const c = new THREE.LineSegments(h, o.material); c.userData = { S: h.boundingSphere, gr: 0 }; return c; })); g.dispose(); o.geometry = leer;
       } else if (o.isInstancedMesh) {
-        if (!o.count) continue; const L = [], fern = this.fernForm(g); let gr = 0; g.boundingSphere || g.computeBoundingSphere(); g.boundingBox || g.computeBoundingBox(); const mass = g.boundingBox.getSize(new THREE.Vector3()).toArray(), M = o.instanceMatrix.array; for (let i = 0; i < o.count; i++) for (let c = 0; c < 3; c++) gr = Math.max(gr, mass[c] * Math.hypot(M[i * 16 + c * 4], M[i * 16 + c * 4 + 1], M[i * 16 + c * 4 + 2]));
+        if (!o.count) return; const L = [], fern = this.fernForm(g); let gr = 0; g.boundingSphere || g.computeBoundingSphere(); g.boundingBox || g.computeBoundingBox(); const mass = g.boundingBox.getSize(new THREE.Vector3()).toArray(), M = o.instanceMatrix.array; for (let i = 0; i < o.count; i++) for (let c = 0; c < 3; c++) gr = Math.max(gr, mass[c] * Math.hypot(M[i * 16 + c * 4], M[i * 16 + c * 4 + 1], M[i * 16 + c * 4 + 2]));
         for (const [A, B, n] of this.teilInst(o, tri * o.count < 1500 ? TEIL.I * 4 : TEIL.I)) { let S = null; for (const f of fern ? [g, fern] : [g]) { const c = new THREE.InstancedMesh(f, o.material, 0); c.count = n; c.instanceMatrix = A; if (B) c.instanceColor = B; if (!S) { c.computeBoundingSphere(); S = c.boundingSphere; } else c.boundingSphere = S; c.userData = { S, gr, ab: f === g ? 0 : 1, bis: f === g && fern ? 1 : 0 }; L.push(c); } }
         halter(L);
       } else if (o.isMesh) {
-        if (!g.attributes.position.count) continue; let G = je.get(g); if (G === undefined) je.set(g, G = tri > 1200 ? this.teilGeo(g, TEIL.G) : null);
-        if (!G) { if (!g.boundingSphere) { g.computeBoundingSphere(); g.boundingSphere.radius += TEIL.rand; } o.frustumCulled = true; o.userData.ganz = 1; o.layers.mask = 0; T.push(o); continue; }
+        if (!g.attributes.position.count) return; let G = je.get(g); if (G === undefined) je.set(g, G = tri > 1200 ? this.teilGeo(g, TEIL.G) : null);
+        if (!G) { if (!g.boundingSphere) { g.computeBoundingSphere(); g.boundingSphere.radius += TEIL.rand; } o.frustumCulled = true; o.userData.ganz = 1; o.layers.mask = 0; return; }
         halter(G.map(h => { const c = new THREE.Mesh(h, o.material); c.userData = { S: h.boundingSphere, gr: o.material === this.mSch ? 1.5 : 0 }; return c; })); g.dispose(); o.geometry = leer;
       }
-    }
-    this.buendeln(T);
-    this.S.matrixAutoUpdate = false; for (const G of [this.netzG, this.landG, this.sigG, this.bundG]) { G.matrixWorldAutoUpdate = false; G.updateMatrixWorld(true); } // Festes nicht in jedem Bild neu berechnen
   },
   /* Kacheln verschiedener Stücke mit gleichem Material zu einem Zeichenaufruf zusammenlegen. Neu gemischt wird nur, was sich geändert hat. */
   buendeln(Q) {
@@ -117,7 +120,7 @@ const Kacheln = {
     for (let i = 0; i < 6; i++) { Object.assign(this.k, { x: S ? S.x : k.x, y: S ? S.y : k.y, d: 60, p: .2, yaw: 1.2, f: null }); bewegt(); if (!i) { for (const o of [this.regen, this.flocken, this.sterne, this.keil]) if (o) o.visible = true; if (this.keil) this.keil.count ||= 1; } this.bild(N); if (!i) { this.alles = false; for (const m of voll) m.frustumCulled = true; this.warm = []; for (const Z of this.wK || []) Z.st = -1; } this.teilK = this.bK = null; }
     Object.assign(this.k, k); bewegt(); this.bild(N);
   },
-  bundNeu() { for (const a of this.bund?.values() || []) { this.bundG.remove(a.m); if (a.m.isInstancedMesh) a.m.dispose(); else a.m.geometry.dispose(); } this.bund = new Map(); this.warm = []; this.teilen(); }, // nach verlorener Grafikkarte
+  bundNeu() { for (const a of this.bund?.values() || []) { this.bundG.remove(a.m); if (a.m.isInstancedMesh) a.m.dispose(); else a.m.geometry.dispose(); } this.bund = new Map(); this.warm = []; if (!this.lauf) for (const _ of this.teilen()); }, // nach verlorener Grafikkarte
   fernForm(g) { // einfachere Form für die Ferne, falls vorhanden
     if (g === this.gStap) return this.gStapF ||= (() => { const f = new Geo(), Q = (...a) => Welt.quader(f, ...a); Q(0, 1.3, 0, 11.9, 2.52, 2.38, '#f4f4f4'); for (const x of [-5.95, 5.95]) for (const z of [-1.12, 1.12]) Q(x, 1.3, z, .16, 2.6, .2, '#c4c4c4'); return f.bau(); })();
     const i = (this.wagP || []).indexOf(g); return i < 0 ? null : (this.wagF ||= [])[i] ||= wagenForm(PKW[i], i, 2);

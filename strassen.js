@@ -63,12 +63,13 @@ class Strassen {
     }
     return neu ? { ...w, f: 1, Q: Strassen.fest(P) } : w;
   }
-  anlegen(N, runde = 0) {
+  *anlegen(N, runde = 0) {
     if (!runde) { this.neuGelegt = null; for (const [k, w] of [...N.strA]) if (w.f === 1 && !w.k) N.strA.delete(k); if (N.strA.size && ![...N.strA.values()].some(w => w.f === 2)) for (const [k, w] of [...N.strA]) if (!w.k) N.strA.delete(k); } // Spielstand vor Prototyp 29: automatische Strassen einmal neu legen
-    this.raster(N); const O = this.orte, V = [], Z = this.Z = new Map(), A = N.strA, X = N.strX, da = new Set(), nimm = (w, ziel = true) => { V.push(w); if (ziel) w.P.forEach((p, i) => { const z = this.zelle(p.x, p.y); if (!Z.has(z)) Z.set(z, [w, i]); }); }, sperre = this.sperre(N), sperreA = this.sperre(N, false);
+    this.raster(N); yield; const O = this.orte, V = [], Z = this.Z = new Map(), A = N.strA, X = N.strX, da = new Set(), nimm = (w, ziel = true) => { V.push(w); if (ziel) w.P.forEach((p, i) => { const z = this.zelle(p.x, p.y); if (!Z.has(z)) Z.set(z, [w, i]); }); }, sperre = this.sperre(N), sperreA = this.sperre(N, false);
     const okey = o => `o${o.k}:${o.x | 0},${o.y | 0},${o.a.toFixed(2)}`; for (const o of O) { o.key = okey(o); o.str = this.dorfstrassen(N, o); } O.sort((a, b) => a.x - b.x); for (const o of O) if (o.tore) { for (const s of o.str) for (let i = 0; i < s.P.length; i += 4) { const z = this.zelle(s.P[i].x, s.P[i].y); this.kost[z] = Math.max(this.kost[z], 14); } } for (const o of O) for (const t of o.tore || []) this.kost[this.zelle(t.x, t.y)] = 1;
     const auto = (key, o) => { const w = A.get(key), r = { art: w.art ?? (key[0] === 'a' ? 1 : 0), key, P: Strassen.form(w), an: o }; return r; };
     const ortZiel = (o, ziel) => { for (const s of o.str) nimm(s, ziel && !o.tore); if (!o.tore) return; if (ziel) for (const t of o.tore) { const z = this.zelle(t.x, t.y); if (!Z.has(z)) Z.set(z, [t.w, t.i, t]); } };
+    yield;
     // Bestehende Strassen bleiben liegen und weichen nur dort aus, wo etwas im Weg steht
     const rand = O.length ? [N.gel.R.x0 + 150, -N.gel.R.x0 - 150] : [], anl = [...N.strom.values()].filter(o => o.art !== 'mast' && o.zf !== 0), soll = new Set([...O.map(o => o.key), ...rand.map(x => 'r' + x), ...anl.map(o => `a${o.id}:${N.stromPunkt(o).x | 0}`)]);
     for (const k of [...A.keys()]) { const w = A.get(k); if (!soll.has(k) && k[0] !== 'v' || X.has(k)) { A.delete(k); continue; } if (!w.Q) continue; const u = this.umleiten(N, w, k[0] === 'a' ? sperreA : sperre); if (!u) A.delete(k); else if (u !== w) A.set(k, u); }
@@ -81,8 +82,9 @@ class Strassen {
     for (const x of rand) { const key = 'r' + x; if (A.has(key) || X.has(key)) continue; let b = null; for (let j = -20; j <= 20; j++) { const i = this.zelle(x, j * 100); if (this.kost[i] < 5 && (b === null || this.h[i] < this.h[b])) b = i; } if (b === null) continue; const w = verbinde({ x, y: SG.y0 + (b / SG.nx | 0) * SG.d }, key); if (w) nimm(w); }
     for (const w of V) if (w.key[0] === 'a') w.P.forEach((p, i) => { const z = this.zelle(p.x, p.y); if (!Z.has(z)) Z.set(z, [w, i]); });
     for (const o of anl) { const p = N.stromPunkt(o), key = `a${o.id}:${p.x | 0}`; if (A.has(key) || X.has(key)) continue; const w = verbinde(p, key, 23); if (w) nimm(w); }
+    yield;
     { const nr = new Map([...A.keys()].map((k, i) => [k, i])), q = w => w.eigen || w.ort || !nr.has(w.key) ? -1 : nr.get(w.key); V.sort((a, b) => q(a) - q(b)); } // immer in der Reihenfolge, in der sie entstanden sind
-    const E = this.entwirren(V), krumm = runde < 2 ? E.filter(e => e.weg > 40 && A.get(e.w.key)?.Q && A.get(e.w.key).f !== 2 && !this.neuGelegt?.has(e.w.key) && !A.get(e.w.key).k) : []; if (krumm.length) { this.neuGelegt = new Set([...(this.neuGelegt || []), ...krumm.map(e => e.w.key)]); for (const e of krumm) A.delete(e.w.key); return this.anlegen(N, runde + 1); }
+    const E = this.entwirren(V), krumm = runde < 2 ? E.filter(e => e.weg > 40 && A.get(e.w.key)?.Q && A.get(e.w.key).f !== 2 && !this.neuGelegt?.has(e.w.key) && !A.get(e.w.key).k) : []; if (krumm.length) { this.neuGelegt = new Set([...(this.neuGelegt || []), ...krumm.map(e => e.w.key)]); for (const e of krumm) A.delete(e.w.key); return yield* this.anlegen(N, runde + 1); }
     for (const e of E) { const i = V.indexOf(e.w); if (e.P) V[i] = { ...e.w, P: e.P }; else V.splice(i, 1); }
     if ([...A.values()].some(w => w.f === 1)) this.verbinden(N, V, A); for (const w of A.values()) if (w.Q && w.f === 1) w.f = 2; this.ecken(V); // geprüft: bleibt ab jetzt liegen
     // Feldwege zweigen quer ab
@@ -92,15 +94,16 @@ class Strassen {
   }
 
   /* ---------- An das Gleisnetz anpassen ---------- */
-  neu(N) {
+  neu(N) { for (const _ of this.neuFolge(N)); }
+  *neuFolge(N) {
     const G = N.gel, land = JSON.stringify(G.p) + !!N.orte; if (land !== this.land) { this.land = land; this.weil = N.orte ? N.orte.map((o, i) => ({ x: o.x, y: o.y, a: o.a, k: 700 + i, typ: o.art === 'gut' ? 'I' : 'O', art: o.art, ew: o.ew, id: o.id, name: o.name })) : this.weiler(N); this.autos = []; } N.weil = N.orte ? null : this.weil;
     const sig = land + '|' + [...N.stations.values()].map(s => { const V = N.vorplatz(s); return [s.id, s.x, s.y, s.a, s.len, s.typ, V.v | 0, V.k, s.zf].join(); }).join('|') + '#' + [...N.strom.values()].map(o => [o.id, o.zf].join()).join() + '#' + [...N.dreh.values()].map(o => [o.x, o.y].join()).join() + '#' + JSON.stringify(N.strJSON().r?.e || 0) + [...N.strX].join() + [...N.strA].map(([k, w]) => k + (w.f ? w.Q.join() : '')).join();
     if (sig !== this.sig) {
       const st = [...N.stations.values()].map(s => ({ x: s.x, y: s.y, a: s.a, k: s.id, typ: s.typ === 'D' ? 'G' : s.typ === 'P' && (N.orte && N.ortBei(s.x, s.y) || s.ks && N.weilBei(s.x, s.y) || s.zf === 0) ? 'H' : s.typ, V: N.vorplatz(s), z: s.z, len: s.len, zf: s.zf ?? 1, neu: !!s.ks })).filter(s => Math.abs(N.H(s.x, s.y) - s.z) < 6);
-      this.orte = [...this.weil.filter(w => N.orte || !st.some(s => Math.hypot(s.x - w.x, s.y - w.y) < (s.neu ? 260 : 900))), ...st]; this.roh = this.anlegen(N);
+      this.orte = [...this.weil.filter(w => N.orte || !st.some(s => Math.hypot(s.x - w.x, s.y - w.y) < (s.neu ? 260 : 900))), ...st]; this.roh = yield* this.anlegen(N);
     }
-    let K = this.kreuzen(N); // liegt ein neues Gleis längs auf einer Strasse, nur dieses Stück neu führen
-    const schlecht = K.wege.filter(w => w.zu > 5 && !w.ort && !w.eigen && N.strA.get(w.key)?.Q); if (schlecht.length) { this.raster(N); for (const w of schlecht) { const L = w.P.filter(p => p.weg), a = N.strA.get(w.key), u = this.umleiten(N, a, p => L.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 9)); if (u && u !== a) N.strA.set(w.key, u); else if (!a.f) N.strA.delete(w.key); } this.roh = this.anlegen(N); K = this.kreuzen(N); }
+    yield; let K = yield* this.kreuzFolge(N); // liegt ein neues Gleis längs auf einer Strasse, nur dieses Stück neu führen
+    const schlecht = K.wege.filter(w => w.zu > 5 && !w.ort && !w.eigen && N.strA.get(w.key)?.Q); if (schlecht.length) { this.raster(N); for (const w of schlecht) { const L = w.P.filter(p => p.weg), a = N.strA.get(w.key), u = this.umleiten(N, a, p => L.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 9)); if (u && u !== a) N.strA.set(w.key, u); else if (!a.f) N.strA.delete(w.key); } this.roh = yield* this.anlegen(N); K = yield* this.kreuzFolge(N); }
     this.sig = land + '|' + sig.slice(land.length + 1, sig.lastIndexOf('#')) + '#' + JSON.stringify(N.strJSON().r?.e || 0) + [...N.strX].join() + [...N.strA].map(([k, w]) => k + (w.f ? w.Q.join() : '')).join();
     const ab = this.abdruck(K); if (ab === this.abD && this.wege.length === K.wege.length) { this.anbindung(N); return; } this.abD = ab;
     this.wege = K.wege; const alt = this.ue; this.ue = K.ue; for (const u of this.ue) { const a = alt.find(a => Math.hypot(a.x - u.x, a.y - u.y) < 5); u.w = a?.w || 0; u.zu = a?.zu || false; } this.knoepfe(); this.knoten(N); this.anbindung(N); this.verkehr(); this.v++;
@@ -117,10 +120,11 @@ class Strassen {
     const um = new Set(), leer = []; for (const k of S.keys()) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) um.add(k + a * 4096 + b);
     return this.gn = (x, y) => { if (!um.has(key(x, y))) return leer; const s = new Set(); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const g of S.get(key(x + a * Z, y + b * Z)) || []) s.add(g); return s; };
   }
-  kreuzen(N, roh = this.roh) {
+  kreuzen(N, roh) { const F = this.kreuzFolge(N, roh); for (;;) { const r = F.next(); if (r.done) return r.value; } }
+  *kreuzFolge(N, roh = this.roh) {
     const nah = this.gleisNetz(N), wege = [], ue = [];
-    for (const w of roh) {
-      const P = w.P.map(p => ({ ...p })), L = []; let c = 0; P.forEach((p, i) => { if (i) c += Math.hypot(p.x - P[i - 1].x, p.y - P[i - 1].y); p.s = c; }); const T = [];
+    let nr = 0; for (const w of roh) {
+      if (++nr % 100 === 0) yield; const P = w.P.map(p => ({ ...p })), L = []; let c = 0; P.forEach((p, i) => { if (i) c += Math.hypot(p.x - P[i - 1].x, p.y - P[i - 1].y); p.s = c; }); const T = [];
       for (let i = 1; i < P.length; i++) { const p = P[i - 1], q = P[i], dx = q.x - p.x, dy = q.y - p.y; for (const g of nah(p.x, p.y)) { const ex = g.b.x - g.a.x, ey = g.b.y - g.a.y, D = dx * ey - dy * ex; if (Math.abs(D) < 1e-6) continue; const t = ((g.a.x - p.x) * ey - (g.a.y - p.y) * ex) / D, u = ((g.a.x - p.x) * dy - (g.a.y - p.y) * dx) / D; if (t < 0 || t >= 1 || u < 0 || u > 1) continue; const z = g.a.z + (g.b.z - g.a.z) * u, x = p.x + dx * t, y = p.y + dy * t; T.push({ s: p.s + (q.s - p.s) * t, e: g.e, es: g.a.s + (g.b.s - g.a.s) * u, z, x, y, dz: z - N.H(x, y), w: Math.abs(D) / Math.hypot(dx, dy) / Math.hypot(ex, ey), ra: Math.atan2(ey, ex), sa: Math.atan2(dy, dx) }); } }
       T.sort((a, b) => a.s - b.s); const C = []; for (const t of T) { if (t.dz > 7) continue; const l = C[C.length - 1]; if (l && t.s - l.s1 < 46) { l.T.push(t); l.s1 = t.s; } else C.push({ s0: t.s, s1: t.s, T: [t] }); }
       let ende = P.length; for (const k of C) {
