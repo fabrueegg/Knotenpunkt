@@ -237,3 +237,4 @@ button,#top,#tools,#opt{user-select:none;-webkit-user-select:none;touch-action:m
 #mess table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;margin-bottom:12px}#mess th{text-align:right;font-size:13px;color:var(--grau);font-weight:500;padding:4px 0 4px 8px}#mess td{text-align:right;padding:5px 0 5px 8px;border-top:1px solid var(--li)}#mess :is(th,td):first-child{text-align:left;padding-left:0}
 #mess .gut{color:#0b6b34}#mess .mittel{color:#8a5a00}#mess .schlecht{color:var(--rot)}#mess textarea{width:100%;box-sizing:border-box}
 #mess .haupt{background:var(--gelb);color:var(--ink);font-weight:600}
+#mess .mKurve{display:block;width:100%;height:auto;background:#f3f4f6;border-radius:4px}#mess .mKurve path{stroke:currentColor;stroke-width:1.05;fill:none}#mess .mKurve .linie{stroke:#14171f55;stroke-width:.4}#mess .mKurve text{font-size:8px;fill:var(--grau)}

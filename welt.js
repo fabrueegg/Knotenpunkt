@@ -173,8 +173,8 @@ class Welt {
     this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.drehBau(N, add, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K))); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
     this.fahrleitung(N, E, P, add); this.fleckGleis(zelle, 'flG2');
     this.orte(N, put, box, add); this.baeume(N); this.fleckEnde();
-    this.teilen(); this.sigG.clear(); this.sm.clear();
-    for (const g of N.signals.values()) { const o = this.signalObj(); this.sigG.add(o); this.sm.set(g.id, o); this.stelle(o, N.edges.get(g.e), g.s, g.dir); }
+    this.teilen(); this.sm.clear();
+    for (const g of N.signals.values()) { const o = new THREE.Object3D(); this.sm.set(g.id, o); this.stelle(o, N.edges.get(g.e), g.s, g.dir); }
   }
   *tiefer(hash, Z, x, y) { const i = Math.floor(x / Z), j = Math.floor(y / Z); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) yield* hash.get((i + a + 4096) * 8192 + j + b + 4096) || []; }
   abschnitte(L) { // eingefärbte Blockabschnitte im Signalwerkzeug
@@ -198,14 +198,18 @@ class Welt {
   }
   textur(kind, b) { const k = SYS + kind + b.h + '/' + b.v; let t = this.tex.get(k); if (!t) { t = tex(malSignal(kind, b)); this.tex.set(k, t); } return t; }
   signale(N, B) {
-    const O = new THREE.Object3D(), C = new THREE.Color(); let n = 0; const k = Math.min(5, Math.max(1.25, this.px * 4)), r = Math.min(15, Math.max(1, this.px * 2.7));
+    const O = new THREE.Object3D(), C = new THREE.Color(); let n = 0; const A = [], T = new Map(), k = Math.min(5, Math.max(1.25, this.px * 4)), r = Math.min(15, Math.max(1, this.px * 2.7));
     for (const g of N.signals.values()) {
-      const o = this.sm.get(g.id), b = B.get(g.id); if (!o || !b) continue; const u = o.userData, key = SYS + g.kind + b.h + b.v;
-      if (u.key !== key) { u.key = key; u.p.material.map = this.textur(g.kind, b); u.p.material.needsUpdate = true; }
-      o.visible = this.px < 3; o.scale.setScalar(k); const d = 2 + 1.1 * k; o.position.set(u.x + u.lx * d, u.z - .4, u.y + u.ly * d);
+      const o = this.sm.get(g.id), b = B.get(g.id); if (!o || !b) continue; const u = o.userData;
+      o.scale.setScalar(k); const d = 2 + 1.1 * k; o.position.set(u.x + u.lx * d, u.z - .4, u.y + u.ly * d); if (this.px < 3) { o.updateMatrix(); const t = this.textur(g.kind, b); (T.get(t) || T.set(t, []).get(t)).push(o.matrix); A.push(o.matrix); }
       if (n < 700 && this.px > .14) { O.position.set(u.x + u.lx * r * 1.4, u.z, u.y + u.ly * r * 1.4); O.scale.setScalar(g.kind === 'V' ? r * .65 : r); O.updateMatrix(); this.disc.setMatrixAt(n, O.matrix); this.disc.setColorAt(n++, C.set(g.kind === 'V' ? (b.v === 'W' ? '#f09000' : '#12a04e') : b.h ? '#12a04e' : '#d8121a')); }
     }
-    this.sigG.updateMatrixWorld(true); this.disc.count = n; this.disc.instanceMatrix.needsUpdate = true; if (this.disc.instanceColor) this.disc.instanceColor.needsUpdate = true;
+    if (!this.gM) this.signalObj(); this.sigI ||= new Map(); for (const [k, g, m, L] of [['m', this.gM, this.mM, A], ['r', this.gR, this.mM, A], ...[...T].map(([t, L]) => [t, this.gP, null, L])]) this.reihe(this.sigI, this.sigG, k, g, () => m || new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .4, map: k }), L).castShadow = k === 'm'; for (const [k, I] of this.sigI) if (k !== 'm' && k !== 'r' && !T.has(k)) I.count = 0;
+    this.disc.count = n; this.disc.instanceMatrix.needsUpdate = true; if (this.disc.instanceColor) this.disc.instanceColor.needsUpdate = true;
+  }
+  reihe(M, G, k, g, mat, L) { // gleiche Formen in einem Aufruf; wächst bei Bedarf
+    let I = M.get(k); if (!I || I.instanceMatrix.count < L.length) { const m = I ? I.material : mat(); if (I) { G.remove(I); I.dispose(); } I = new THREE.InstancedMesh(g, m, Math.ceil(L.length * 1.4) + 4); I.frustumCulled = false; I.matrixAutoUpdate = false; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.set(k, I); G.add(I); }
+    const F = I.instanceMatrix.array; for (let i = 0, p = 0; i < L.length; i++) { const e = L[i].elements; for (let j = 0; j < 16; j++) F[p++] = e[j]; } I.count = L.length; I.visible = L.length > 0; if (L.length) { I.instanceMatrix.updateRange.count = L.length * 16; I.instanceMatrix.needsUpdate = true; } return I;
   }
   fahrstrassen(g, an) {
     const L = [], U = []; if (an) for (const z of g.zuege) for (const [a, b, f] of [[z.h, z.auth, '#ffd93b'], [g.heck(z), z.h, '#e8262d']]) { if (b < a + 1) continue; for (const i of g.belegt(z, a, b).iv) { const e = g.netz.edges.get(i.e); if (!e) continue; let s = i.a; for (const t of [...(this.tun.get(e.id) || []), { a: 1e9, b: 1e9 }]) { const x = Math.min(i.b, Math.max(s, t.a)); if (x > s + .5) L.push({ pts: Welt.teil(e, s, x), w: .5, f }); const y = Math.min(i.b, t.b); if (y > x + .5) U.push({ pts: Welt.teil(e, x, y), w: .9, f }); s = Math.max(s, y); if (s >= i.b) break; } } }
@@ -264,7 +268,7 @@ class Welt {
   }
   lampen(rot, oben) { const g = new Geo(); for (const [y, z] of rot ? [[1.42, -.62], [1.42, .62]] : [[1.42, -.62], [1.42, .62], ...(oben ? [[2.95, 0]] : [])]) { const c = g.v(0, y, z, 0, 0, rot ? '#ff2a1e' : '#fffbe6'), R = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * 6.283; R.push(g.v(0, y + Math.cos(a) * .12, z + Math.sin(a) * .12, 0, 0, rot ? '#ff2a1e' : '#fff3c4')); if (i) g.i.push(c, R[i - 1], R[i]); } } return g.bau(); }
   zuege(g) {
-    const da = new Set(), k = Math.min(4.5, Math.max(1, this.px * 1.4));
+    const da = new Set(), k = Math.min(4.5, Math.max(1, this.px * 1.4)), R = new Map(), rein = (g, m, x) => { let E = R.get(g); if (!E) R.set(g, E = { m, L: [] }); E.L.push(x); };
     for (const z of g.zuege) {
       da.add(z.id); let G = this.zm.get(z.id);
       if (!G) {
@@ -273,15 +277,16 @@ class Welt {
           if (w.fein) { const q = new THREE.Mesh(w.fein, w.m); m.add(q); m.userData.fein = q; }
           if (w.la) m.userData.la = w.la.map(G => { const q = new THREE.Mesh(G, this.mLa); m.add(q); return q; });
           else if (w.bug) { this.gLa ||= [this.lampen(0), this.lampen(1), this.lampen(0, 1)]; m.userData.la = [0, 1].map(k => { const q = new THREE.Mesh(this.gLa[k ? 1 : w.bug.hoch > 3.15 ? 2 : 0], this.mLa); q.position.x = w.bug.x + .06 / l; q.scale.set(1, 1, w.bug.b); m.add(q); return q; }); } G.add(m); }
-        this.zm.set(z.id, G); this.zugG.add(G);
+        this.zm.set(z.id, G);
       }
       let c = z.flip ? g.heck(z) : z.h; const s = z.flip ? 1 : -1;
       for (const m of G.children) {
         const l = m.userData.l, a = this.ort(g, z, c + s * l * .16), b = this.ort(g, z, c + s * l * .84), r = m.userData.r; c += s * l; if (!a || !b) continue;
-        m.position.set((a.x + b.x) / 2, (a.z + b.z) / 2 + .17, (a.y + b.y) / 2); m.rotation.y = -Math.atan2(a.y - b.y, a.x - b.x) + (r ? Math.PI : 0); m.rotation.z = Math.atan2(a.z - b.z, l * .68) * (r ? -1 : 1); m.scale.set(l, k, k); if (m.userData.fein) m.userData.fein.visible = this.cam.position.distanceTo(m.position) < (MOBIL ? 260 : 480); const La = m.userData.la; if (La) { const A = G.children[0], B = G.children[G.children.length - 1]; La[0].visible = m === (z.flip ? B : A); La[1].visible = m === (z.flip ? A : B); }
+        m.position.set((a.x + b.x) / 2, (a.z + b.z) / 2 + .17, (a.y + b.y) / 2); m.rotation.y = -Math.atan2(a.y - b.y, a.x - b.x) + (r ? Math.PI : 0); m.rotation.z = Math.atan2(a.z - b.z, l * .68) * (r ? -1 : 1); m.scale.set(l, k, k); if (m.userData.fein) m.userData.fein.visible = this.cam.position.distanceTo(m.position) < (MOBIL ? 260 : 480); m.updateMatrix(); if (this.alles) { if (m.userData.fein) m.userData.fein.visible = true; } else if (!this.imBild(m.position.x, m.position.y, m.position.z, 120)) continue; rein(m.geometry, m.material, m.matrix); if (m.userData.fein?.visible) rein(m.userData.fein.geometry, m.material, m.matrix); const La = m.userData.la; if (La) { const A = G.children[0], B = G.children[G.children.length - 1]; La[0].visible = m === (z.flip ? B : A); La[1].visible = m === (z.flip ? A : B); for (const q of La) if (q.visible) { q.updateMatrix(); rein(q.geometry, q.material, q.matrixWorld.multiplyMatrices(m.matrix, q.matrix)); } }
       }
     }
-    for (const [i, G] of this.zm) if (!da.has(i)) { this.zugG.remove(G); this.zm.delete(i); }
+    for (const [i, G] of this.zm) if (!da.has(i)) this.zm.delete(i);
+    this.zugI ||= new Map(); for (const [g, E] of R) { const I = this.reihe(this.zugI, this.zugG, g, g, () => E.m, E.L); I.castShadow = I.receiveShadow = E.m !== this.mLa; } for (const [g, I] of this.zugI) if (!R.has(g)) { I.count = 0; I.visible = false; }
   }
   ort(g, z, c) { let p = z.path[0]; for (const q of z.path) if (q.o <= c) p = q; const e = g.netz.edges.get(p.e); return e ? Netz.at(e, Math.max(0, Math.min(e.len, g.sOf(p, c)))) : null; }
 
@@ -310,7 +315,8 @@ class Welt {
     const r = Math.cos(k.p) * k.d, X = k.x + Math.sin(k.yaw) * r, Y = k.y + Math.cos(k.yaw) * r, C = this.cam; C.position.set(X, Math.max(k.z + Math.sin(k.p) * k.d, N.H(X, Y) + 6 + k.d * .02), Y); C.lookAt(k.x, k.z, k.y);
     C.near = Math.max(.8, Math.min(k.d * .2, (C.position.y - N.H(X, Y)) * .7)); C.far = k.d * 3 + 34000; C.updateProjectionMatrix(); C.updateMatrixWorld(); this.dom.position.copy(C.position); this.dom.scale.setScalar(C.far * .5);
     const si = this.sicht || { nah: 1, fern: 1 }; this.S.fog.near = k.d * 1.5 * Math.max(.75, si.nah) + 2500 * si.nah; this.S.fog.far = k.d * 3 + 24000 * si.fern;  if (this.uC) this.uC.value.copy(C.position); if (this.sterne) { this.sterne.position.copy(C.position); this.sterne.scale.setScalar(C.far * .45); }
-    const s = this.sun, q = Math.min(1000, Math.max(60, k.d * .75)); s.castShadow = k.d < (MOBIL ? 900 : 2200); s.target.position.set(k.x, k.z, k.y); const sv = this.sonnV; sv ? s.position.set(k.x + sv.x * q * 1.93, k.z + sv.y * q * 1.93, k.y + sv.z * q * 1.93) : s.position.set(k.x - q * 1.1, k.z + q * 1.5, k.y - q * .5); const sc = s.shadow.camera; if (sc.right !== q) { sc.left = sc.bottom = -q; sc.right = sc.top = q; sc.near = 1; sc.far = q * 5; sc.updateProjectionMatrix(); }
+    const s = this.sun, q = Math.min(1000, Math.max(60, k.d * .75)); const fs = k.d >= (MOBIL ? 900 : 2200); s.target.position.set(k.x, k.z, k.y); const sv = this.sonnV; sv ? s.position.set(k.x + sv.x * q * 1.93, k.z + sv.y * q * 1.93, k.y + sv.z * q * 1.93) : s.position.set(k.x - q * 1.1, k.z + q * 1.5, k.y - q * .5); const sc = s.shadow.camera; if (sc.right !== q) { sc.left = sc.bottom = -q; sc.right = sc.top = q; sc.near = 1; sc.far = q * 5; sc.updateProjectionMatrix(); }
+    if (fs) { s.position.x += 1e6; s.target.position.x += 1e6; } if (fs !== this.schFern) { this.schFern = fs; s.shadow.needsUpdate = true; } s.shadow.autoUpdate = !fs; // Von weit oben ohne Schatten, aber ohne Umschalten: sonst übersetzt der Treiber alle Programme neu
     this.naturBild(N, C, dt); this.teilSicht(C);
     this.R.render(this.S, C);
   }

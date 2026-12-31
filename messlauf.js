@@ -2,7 +2,7 @@
 /* Knotenpunkt – Leistungstest: feste Kamerafahrt durch die fertige Sandbox, misst Bildzeiten, Rechenzeit und Bauzeiten.
    Alles bleibt auf dem Gerät, das Ergebnis gibt man selbst als Text oder Bildschirmfoto weiter. */
 const Messlauf = {
-  VERSION: 'Prototyp 30', an: false,
+  VERSION: 'Prototyp 31', an: false,
   /* n: Name, d: Dauer in s, f: Kamera (t von 0 bis 1), pr: Anteil der vollen Schärfe, 'auto' = Regelung wie im Spiel */
   szenen() {
     const S = (k, x, y, d, yaw, p) => Object.assign(k, { x, y, d, yaw, p, f: null }), tag = g => { g.ed = { h: 11, art: 'klar', kraft: 1, temp: 15, liegt: 0, andrang: 1 }; }, nacht = g => { g.ed = { h: 22, art: 'regen', kraft: 1, temp: 8, liegt: 0, andrang: 1 }; };
@@ -30,7 +30,7 @@ const Messlauf = {
   ],
   start(api, alt = api.merken()) {
     if (this.an) return; this.api = api; this.alt = alt; const t0 = performance.now(); navigator.wakeLock?.request('screen').then(w => { this.wach?.release(); this.wach = w; }).catch(() => {}); // Bildschirm bleibt an
-    api.mitLaden(() => { try { api.karte(); } catch (e) { console.error(e); this.ende(); return; } this.laden = performance.now() - t0; this.S = this.szenen(); this.E = []; this.B = []; this.i = -1; this.t = 0; this.roh = null; this.vorTs = 0; this.weg = 0; this.an = true; this.tafel(); });
+    api.mitLaden(() => { try { api.karte(); } catch (e) { console.error(e); this.ende(); return; } this.laden = performance.now() - t0; this.S = this.szenen(); this.E = []; this.B = []; this.H = []; this.V = []; this.i = -1; this.t = 0; this.roh = null; this.vorTs = 0; this.weg = 0; this.an = true; this.tafel(); });
   },
   tafel(html) {
     let e = this.el; if (!e) { e = this.el = document.createElement('div'); e.id = 'mess'; document.body.append(e); e.onclick = q => { const b = q.target.closest('button')?.dataset.m; if (b === 'aus' || b === 'zu') this.ende(); if (b === 'neu') { this.fertig = false; e.hidden = true; this.start(this.api, this.alt); } if (b === 'kopie') this.kopie(); }; }
@@ -45,17 +45,18 @@ const Messlauf = {
     if (this.i < 0) { this.t += dt; this.S[0].f(k, 0, g, W, this); W.pr = W.prMax; this.zeile('Aufwärmen'); if (this.t > 2 && (!W.warm?.length || this.t > 14)) this.weiter(); return true; }
     const s = this.S[this.i]; this.t += Math.min(.25, this.bildMs / 1000); if (this.t >= s.d) { this.schluss(); return true; } s.f(k, this.t / s.d, g, W, this); if (s.pr === 'auto') return false; W.pr = W.prMax * (s.pr || 1); return true;
   },
-  weiter() { this.i++; this.t = 0; const s = this.S[this.i]; if (!s) return this.auswertung(); s.ein?.(this.api.g, this); if (s.pr === 'auto') { const F = this.api.SF(); F.bew = F.ruh = 9; F.T = []; } this.roh = { ms: [], cpu: [], pr: 0, calls: 0, tri: 0, ein: 0, n: 0 }; this.bauNr = 0; this.zeile(`${this.i + 1} von ${this.S.length}: ${s.n}`); },
-  nach() { // Bild ist gezeichnet
-    if (this.i < 0 || !this.roh || document.hidden) return; const { W } = this.api, s = this.S[this.i], R = this.roh, m = this.m, I = W.R.info.render; if (!s) return;
+  weiter() { this.i++; this.t = 0; const s = this.S[this.i]; if (!s) return this.auswertung(); s.ein?.(this.api.g, this); if (s.pr === 'auto') { const F = this.api.SF(); F.bew = F.ruh = 9; F.T = []; } this.roh = { ms: [], alle: [], cpu: [], pr: 0, calls: 0, tri: 0, n: 0 }; this.bauNr = 0; this.zeile(`${this.i + 1} von ${this.S.length}: ${s.n}`); },
+  nach() { // Bild ist gezeichnet. bildMs ist die Zeit seit dem letzten Bild, ihre Ursache steckt also im Bild davor
+    const { W } = this.api, m = this.m, vor = this.vorB, pg = W.R.info.programs.length, tx = W.R.info.memory.textures; this.vorB = { cpu: m[3] - m[0], t: this.t, i: this.i, neu: [pg - (vor?.pg ?? pg), tx - (vor?.tx ?? tx)], pg, tx };
+    if (this.i < 0 || !this.roh || document.hidden) return; const s = this.S[this.i], R = this.roh, I = W.R.info.render; if (!s) return;
     if (this.bauT) { this.B.push([this.bauT[0], performance.now() - this.bauT[1]]); this.bauT = null; this.lass = 2; return; }
     if (s.bau) { const j = this.bauNr, b = this.bauten[j]; if (b && this.t > .8 + j * 1.6) { this.bauNr++; this.bauT = [b[0], performance.now()]; try { this.api.bauen(() => b[1](this.api.g.netz, this)); } catch (e) { console.error(e); this.bauT = null; } return; } }
-    if (this.lass > 0) { this.lass--; return; } if (this.t < .7) { R.ein = Math.max(R.ein, this.bildMs); return; } if (!this.bildMs) return;
+    if (this.lass > 0) { this.lass--; return; } if (!this.bildMs) return; if (vor && vor.i === this.i) { R.alle.push(this.bildMs); this.V.push([this.i, this.bildMs]); if (this.bildMs > 45) this.H.push({ i: this.i, n: s.n, t: vor.t, ms: this.bildMs, cpu: vor.cpu, neu: vor.neu }); } if (this.t < .7) return;
     R.ms.push(this.bildMs); R.cpu.push([m[1] - m[0], m[2] - m[1], m[3] - m[2]]); R.pr += W.pr; R.calls += I.calls; R.tri += I.triangles; R.n++;
   },
   schluss() {
-    const s = this.S[this.i], R = this.roh, L = R.ms.slice().sort((a, b) => a - b), q = f => L[Math.min(L.length - 1, L.length * f | 0)] || 0, sum = L.reduce((a, b) => a + b, 0), c = [0, 1, 2].map(j => R.cpu.reduce((a, b) => a + b[j], 0) / (R.n || 1));
-    if (R.n) this.E.push({ n: s.n, fps: 1000 * R.n / sum, mitte: q(.5), schlecht: q(.99), max: L[L.length - 1], ruck: L.filter(v => v > 50 && v > 2.2 * q(.5)).length, ein: R.ein, cpu: c[0] + c[1] + c[2], c, pr: R.pr / R.n, calls: R.calls / R.n | 0, tri: R.tri / R.n / 1e6 }); this.weiter();
+    const s = this.S[this.i], R = this.roh, L = R.ms.slice().sort((a, b) => a - b), q = f => L[Math.min(L.length - 1, L.length * f | 0)] || 0, sum = L.reduce((a, b) => a + b, 0), min = Math.min(...R.alle), max = Math.max(...R.alle), mitte = q(.5), c = [0, 1, 2].map(j => R.cpu.reduce((a, b) => a + b[j], 0) / (R.n || 1));
+    this.H = this.H.filter(h => h.i !== this.i || h.ms > 2.2 * mitte); if (R.n) this.E.push({ n: s.n, fps: 1000 * R.n / sum, mitte, schlecht: q(.99), min, max, ruck: this.H.filter(h => h.i === this.i).length, cpu: c[0] + c[1] + c[2], c, pr: R.pr / R.n, calls: R.calls / R.n | 0, tri: R.tri / R.n / 1e6 }); this.weiter();
   },
   /* --- Ergebnis --- */
   geraet() {
@@ -63,19 +64,24 @@ const Messlauf = {
     return { gpu: String(gpu).slice(0, 90), bild: `${c.clientWidth}×${c.clientHeight}, Faktor ${(+devicePixelRatio).toFixed(2)}, volle Schärfe ${W.prMax.toFixed(2)}`, kerne: navigator.hardwareConcurrency || '?', ram: navigator.deviceMemory || '?', br: (navigator.userAgent.match(/(SamsungBrowser|Edg|OPR|Firefox|Chrome|Version)\/[\d.]+/g) || []).join(' ').slice(0, 80), app: matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches };
   },
   urteil() {
-    const E = n => this.E.find(e => e.n === n), a = E('Stadt, Überflug'), h = E('Stadt, 60 % Schärfe'), z = E('Stadt, Schluss'), T = [], min = Math.min(...this.E.map(e => e.mitte)); if (!a) return T;
+    const E = n => this.E.find(e => e.n === n), a = E('Stadt, Überflug'), h = E('Stadt, 60 % Schärfe'), z = E('Stadt, Schluss'), T = []; if (!a) return T;
     const M = this.E.filter(e => e.n !== 'Bauen' && !e.n.includes('60 %')), m = M.reduce((s, e) => s + e.fps, 0) / M.length; T.push(m >= 50 ? 'Läuft flüssig.' : m >= 30 ? 'Läuft ordentlich, mit Reserven nach oben.' : 'Ruckelt spürbar.');
-    if (a.mitte > min * 1.25 || a.mitte > 18) { if (h && h.mitte < a.mitte * .75) T.push('Engpass ist der Grafikchip: Mit weniger Bildpunkten wird es deutlich schneller.'); else if (a.cpu > a.mitte * .6) T.push('Engpass ist der Prozessor.'); else T.push('Engpass ist die Menge an Objekten im Bild, nicht die Schärfe.'); }
-    if (z && z.mitte > a.mitte * 1.2) T.push(`Am Schluss ${Math.round((z.mitte / a.mitte - 1) * 100)} % langsamer als am Anfang, das Gerät drosselt vermutlich wegen Wärme.`); if (this.weg) T.push('Die App war zwischendurch im Hintergrund, der Test ist deshalb ungenau.'); return T;
+    { const w = this.H.slice().sort((a, b) => b.ms - a.ms)[0]; T.push(w ? `${this.H.length} Ruckler, der längste ${Math.round(w.ms)} ms bei «${w.n}».` : 'Keine Ruckler.'); }
+    if (Math.min(...M.map(e => e.fps)) < 54) { if (h && h.fps > a.fps * 1.15) T.push('Engpass ist der Grafikchip: Mit weniger Bildpunkten wird es deutlich schneller.'); else if (M.some(e => e.fps < 54 && e.cpu > 700 / e.fps)) T.push('Engpass ist der Prozessor.'); else T.push('Engpass ist die Menge an Objekten im Bild, nicht die Schärfe.'); }
+    if (z && z.fps < a.fps * .85) T.push(`Am Schluss ${Math.round((1 - z.fps / a.fps) * 100)} % langsamer als am Anfang, das Gerät drosselt vermutlich wegen Wärme.`); if (this.weg) T.push('Die App war zwischendurch im Hintergrund, der Test ist deshalb ungenau.'); return T;
   },
   text() {
-    const g = this.geraet(), f = (v, n = 1) => v.toFixed(n); return [`Knotenpunkt Leistungstest, ${this.VERSION}`, `Grafik: ${g.gpu}`, `Bild: ${g.bild}`, `Kerne ${g.kerne}, RAM ${g.ram} GB, ${g.br}${g.app ? ', App' : ''}`, `Karte laden: ${f(this.laden / 1000)} s`, '', 'Szene | B/s | Mitte ms | 1% ms | max | Ruckler | Einstieg | CPU ms (Betrieb+Fahrzeuge+Bild) | Schärfe | Aufrufe | Mio Dreiecke',
-      ...this.E.map(e => [e.n, f(e.fps, 0), f(e.mitte), f(e.schlecht, 0), f(e.max, 0), e.ruck, f(e.ein, 0), `${f(e.cpu)} (${e.c.map(v => f(v)).join('+')})`, f(e.pr, 2), e.calls, f(e.tri, 2)].join(' | ')), '', ...this.B.map(([n, t]) => `${n}: ${Math.round(t)} ms`), '', ...this.urteil()].join('\n');
+    const g = this.geraet(), f = (v, n = 1) => v.toFixed(n); return [`Knotenpunkt Leistungstest, ${this.VERSION}`, `Grafik: ${g.gpu}`, `Bild: ${g.bild}`, `Kerne ${g.kerne}, RAM ${g.ram} GB, ${g.br}${g.app ? ', App' : ''}`, `Karte laden: ${f(this.laden / 1000)} s`, '', 'Szene | B/s | Bildzeit ms min/Mitte/1 %/max | Ruckler | CPU ms (Betrieb+Fahrzeuge+Bild) | Schärfe | Aufrufe | Mio Dreiecke',
+      ...this.E.map(e => [e.n, f(e.fps, 0), [e.min, e.mitte, e.schlecht, e.max].map(v => f(v, 0)).join('/'), e.ruck, `${f(e.cpu)} (${e.c.map(v => f(v)).join('+')})`, f(e.pr, 2), e.calls, f(e.tri, 2)].join(' | ')), '', 'Ruckler: Szene | nach s | Bildzeit ms | davon CPU ms | neue Programme+Texturen', ...(this.H.length ? this.H.slice().sort((a, b) => b.ms - a.ms).slice(0, 12).map(h => [h.n, f(h.t), f(h.ms, 0), f(h.cpu, 0), h.neu.join('+')].join(' | ')) : ['keine']), '', ...this.B.map(([n, t]) => `${n}: ${Math.round(t)} ms`), '', ...this.urteil()].join('\n');
   },
   auswertung() {
     this.schlafen(); this.an = false; this.fertig = true; let vor = null; try { vor = JSON.parse(localStorage.getItem('knotenpunkt.mess')); } catch { /* erster Lauf */ } const T = this.txt = this.text(), jetzt = Object.fromEntries(this.E.map(e => [e.n, Math.round(e.fps)])); try { localStorage.setItem('knotenpunkt.mess', JSON.stringify(jetzt)); } catch { /* ohne Speicher kein Vergleich */ }
     const kl = v => v >= 50 ? 'gut' : v >= 30 ? 'mittel' : 'schlecht', g = this.geraet(), esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-    this.tafel(`<div class="mBox"><h2>Leistungstest</h2><p>${this.urteil().map(esc).join(' ')}</p><div class="row"><button class="haupt" data-m="kopie">Ergebnis kopieren</button><button data-m="neu">Nochmals messen</button><button data-m="zu">Schliessen</button></div><table><tr><th>Szene<th>Bilder/s${vor ? '<th>letztes Mal' : ''}<th>Ruckler<th>Schärfe</tr>${this.E.map(e => `<tr><td>${esc(e.n)}<td><b class="${kl(e.fps)}">${Math.round(e.fps)}</b>${vor ? `<td>${Number.isFinite(vor[e.n]) ? vor[e.n] : '–'}` : ''}<td>${e.ruck || '–'}<td>${Math.round(e.pr / this.api.W.prMax * 100)} %</tr>`).join('')}</table><table><tr><th>Bauen<th>Wartezeit</tr>${this.B.map(([n, t]) => `<tr><td>${esc(n)}<td>${(t / 1000).toFixed(2)} s</tr>`).join('')}<tr><td>Karte laden<td>${(this.laden / 1000).toFixed(1)} s</tr></table><p class="fein">${esc(g.gpu)}, ${esc(g.bild)}</p><p class="fein" role="status">Das Ergebnis enthält nur Messwerte und Angaben zu Browser, Grafikchip und Bildschirm. Es wird nichts verschickt.</p><textarea readonly rows="4" hidden></textarea></div>`);
+    this.tafel(`<div class="mBox"><h2>Leistungstest</h2><p>${this.urteil().map(esc).join(' ')}</p>${this.kurve()}<div class="row"><button class="haupt" data-m="kopie">Ergebnis kopieren</button><button data-m="neu">Nochmals messen</button><button data-m="zu">Schliessen</button></div><table><tr><th>Szene<th>Bilder/s${vor ? '<th>letztes Mal' : ''}<th>Bildzeit min–max<th>Ruckler</tr>${this.E.map(e => `<tr><td>${esc(e.n)}<td><b class="${kl(e.fps)}">${Math.round(e.fps)}</b>${vor ? `<td>${Number.isFinite(vor[e.n]) ? vor[e.n] : '–'}` : ''}<td>${Math.round(e.min)}–${Math.round(e.max)} ms<td>${e.ruck || '–'}</tr>`).join('')}</table><table><tr><th>Bauen<th>Wartezeit</tr>${this.B.map(([n, t]) => `<tr><td>${esc(n)}<td>${(t / 1000).toFixed(2)} s</tr>`).join('')}<tr><td>Karte laden<td>${(this.laden / 1000).toFixed(1)} s</tr></table><p class="fein">${esc(g.gpu)}, ${esc(g.bild)}</p><p class="fein" role="status">Das Ergebnis enthält nur Messwerte und Angaben zu Browser, Grafikchip und Bildschirm. Es wird nichts verschickt.</p><textarea readonly rows="4" hidden></textarea></div>`);
+  },
+  kurve() { // Bildzeit über den ganzen Lauf, höchster Wert je Spalte
+    const V = this.V, n = V.length; if (!n) return ''; const B = 300, H = 74, S = Array.from({ length: B }, () => 0), y = v => H - Math.min(1, Math.sqrt(Math.min(v, 250) / 250)) * (H - 4), f = v => v > 45 ? 'schlecht' : v > 25 ? 'mittel' : 'gut'; V.forEach(([, v], i) => { const k = i * B / n | 0; S[k] = Math.max(S[k], v); });
+    return `<svg class="mKurve" viewBox="0 0 338 ${H}" role="img" aria-label="Verlauf der Bildzeit">${S.map((v, k) => v ? `<path class="${f(v)}" d="M${k + .5} ${H}V${y(v).toFixed(1)}"/>` : '').join('')}${[17, 50, 200].map(v => `<path class="linie" d="M0 ${y(v).toFixed(1)}H${B}"/><text x="${B + 3}" y="${(y(v) + 3).toFixed(1)}">${v} ms</text>`).join('')}</svg><p class="fein">Bildzeit über den ganzen Lauf. Je niedriger, desto flüssiger: 17 ms sind 60 Bilder pro Sekunde, rote Spitzen sind Ruckler.</p>`;
   },
   async kopie() { const p = this.el.querySelector('[role=status]'); try { await navigator.clipboard.writeText(this.txt); p.textContent = 'Kopiert. Füge den Text im Chat ein.'; } catch { const a = this.el.querySelector('textarea'); a.hidden = false; a.value = this.txt; a.select(); p.textContent = 'Der Text ist markiert, bitte selbst kopieren.'; } },
   schlafen() { this.wach?.release().catch(() => {}); this.wach = null; },

@@ -4,8 +4,9 @@
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cv = $('c'); let W = { k: {}, w: 0, abschnitte() {} }, rollt = false; // Platzhalter, bis das erste Spiel gewählt ist: so ist das Menü sofort da
 function weltStart() { if (!(W instanceof Welt)) W = new Welt(cv); }
+const beiwerk = (dt, tempo) => { W.zuege(g); W.verkehr(g, dt, tempo); W.menschen(g, dt, tempo); W.verlad(g, dt, tempo); W.drehTakt(g, dt, tempo); };
 function mitLaden(fn, still) { // Ladeanzeige zuerst zeichnen, dann bauen, nach dem ersten Bild wieder weg
-  const e = $('laden'); if (!still) e.hidden = false; requestAnimationFrame(() => setTimeout(() => { try { weltStart(); fn(); } finally { if (g && !rollt) { rollt = true; requestAnimationFrame(bild); } requestAnimationFrame(() => requestAnimationFrame(() => { e.hidden = true; })); } })); }
+  const e = $('laden'); if (!still) e.hidden = false; requestAnimationFrame(() => setTimeout(() => { try { weltStart(); fn(); if (g) W.vorwaermen(g.netz, () => { beiwerk(.016, 1); W.signale(g.netz, g.bilder()); W.weichen(g); W.himmel(g, .016); }); } finally { if (g && !rollt) { rollt = true; requestAnimationFrame(bild); } requestAnimationFrame(() => requestAnimationFrame(() => { e.hidden = true; })); } })); }
 let g, sz = 'demo', tempo = 5, tool = 'wahl', start = null, wahl = null, folgen = false, undo = [], redo = [], tab = 'linien', offen = null, waehlt = false, geschafft = false, menu = true, maus = null, zeigStr = true;
 const opt = { spur: 1, gl: 2, len: 260, modus: 'auto', dz: 0, g: 27, sig: 'K', sw: 'hand', da: 1, art: 'P', wi: 360, ri: 1, form: 'frei', ab: 8, en: 'w', pm: 'neu', bm: 'neu', kante: 'm', vers: 0, dv: 'frei', st: 'uw', br: 0, ks: 0, zf: 1, tore: 9, sm: 'neu', sa: 1, sq: 'a', sf: 'frei' };
 let rat = [], fehler = [], sigE = null, sigP = null, lehr = -1, lehrAus = false, lehrM = 0;
@@ -676,7 +677,7 @@ function bild(ts) {
   document.body.classList.toggle('mitP', !menu && !$('panel').classList.contains('zu'));
   if (!folgen) k.f = null; if (ziel) { const f = Math.min(1, dt * 9); k.x += (ziel[0] - k.x) * f; k.y += (ziel[1] - k.y) * f; if (Math.hypot(ziel[0] - k.x, ziel[1] - k.y) < W.px) ziel = null; }
   if (!Messlauf.takt(dt)) schaerfe(dt);
-  W.zuege(g); W.verkehr(g, dt, tempo); W.menschen(g, dt, tempo); W.verlad(g, dt, tempo); W.drehTakt(g, dt, tempo); if ((fs += dt) > .15) { fs = 0; W.fahrstrassen(g, zeigStr); W.signale(g.netz, g.bilder()); W.weichen(g); }
+  beiwerk(dt, tempo); if ((fs += dt) > .15) { fs = 0; W.fahrstrassen(g, zeigStr); W.signale(g.netz, g.bilder()); W.weichen(g); }
   Messlauf.marke(1); W.himmel(g, dt); W.bild(g.netz, dt); Messlauf.marke(2); if (!menu || $('labels').childElementCount) labelPos();
   ereignisse(dt); if (g.story && !menu && (auto += dt) > 25) { auto = 0; stand(); }
   if ((ui += dt) > .25) { ui = 0; ZE.takt(); wetterTakt(); $('zeit').textContent = uhr(g.t, innerWidth > 760 && !quer()); { const f = g.fin, k = $('kasse'); k.textContent = f.frei ? 'Geld ∞' : mio(f.geld, Math.abs(f.geld) < 1e8 ? 1 : 0); k.classList.toggle('minus', f.geld < 0 && !f.frei); }
