@@ -39,7 +39,7 @@ class Gelaende {
     }
     for (const s of seen) um(s.x, s.y, s.rx * 2.35, (q, X, Y) => { const e = Gelaende.ell(s, X, Y); if (e < 1) g[q] = s.z - 3 - 16 * (1 - e * e); else if (e < 1.75 && g[q] > s.z + 1.5) g[q] = s.z + 1.5 + (g[q] - s.z - 1.5) * glatt((e - 1) / .75);
       else if (e < 2.3 && g[q] < s.z + 5) { const c = Math.cos(s.a), k = Math.sin(s.a), u = Math.abs((X - s.x) * c + (Y - s.y) * k) / s.rx / e, v = (Y - s.y) * c - (X - s.x) * k, w = v < 0 ? 1 : glatt((u - .42) / .3); g[q] += (s.z + 5 - g[q]) * w * (1 - glatt((e - 1.3) / 1)); } }); // Schultern neben der Mauer, talwärts bleibt die Lücke
-    for (const s of plaetze) um(s.x, s.y, 160, (q, X, Y) => { g[q] += (s.z - g[q]) * (1 - glatt((Math.hypot(X - s.x, Y - s.y) - 72) / 85)); });
+    for (const s of plaetze) um(s.x, s.y, 160 + (s.r || 0), (q, X, Y) => { g[q] += (s.z - g[q]) * (1 - glatt((Math.hypot(X - s.x, Y - s.y) - 72 - (s.r || 0)) / 85)); });
   }
   static ell(s, x, y) { const c = Math.cos(s.a), k = Math.sin(s.a), dx = x - s.x, dy = y - s.y; return Math.hypot((dx * c + dy * k) / s.rx, (dy * c - dx * k) / s.ry); } // 1 am Ufer
   seeBei(x, y, r = 1) { for (const s of this.fl) if (Gelaende.ell(s, x, y) < r) return s; return null; }

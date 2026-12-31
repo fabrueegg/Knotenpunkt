@@ -17,7 +17,7 @@ class Strassen {
     const um = (x, y, r, f) => { for (let j = Math.max(0, Math.ceil((y - r - y0) / d)); j <= Math.min(ny - 1, (y + r - y0) / d); j++) for (let q = Math.max(0, Math.ceil((x - r - x0) / d)); q <= Math.min(nx - 1, (x + r - x0) / d); q++) if (Math.hypot(x0 + q * d - x, y0 + j * d - y) < r) f(j * nx + q); };
     for (const e of N.edges.values()) for (let s = 0; s < e.len; s += 45) { const q = Netz.at(e, s); if (N.bauart(q.z, q.x, q.y) === 0) um(q.x, q.y, 75, i => { if (k[i] < 7) k[i] = 7; }); }
     for (const s of N.stations.values()) { const c = Math.cos(s.a), w = Math.sin(s.a), L = s.len / 2 + 330; for (let u = -L; u <= L; u += 60) um(s.x + c * u, s.y + w * u, 72, i => k[i] = 1e5); }
-    for (const o of N.strom.values()) { if (o.art === 'mast') continue; const p = N.stromPunkt(o); um(p.x, p.y, 60, i => k[i] = Math.max(k[i], 40)); }
+    for (const o of N.strom.values()) { if (o.art === 'mast') continue; const p = N.stromPunkt(o); um(p.x, p.y, 60, i => k[i] = Math.max(k[i], 40)); } for (const o of N.dreh.values()) um(o.x, o.y, 110, i => k[i] = 1e5);
   }
   zelle(x, y) { const { d, x0, y0, nx, ny } = SG; return Math.max(0, Math.min(ny - 1, Math.round((y - y0) / d))) * nx + Math.max(0, Math.min(nx - 1, Math.round((x - x0) / d))); }
   suche(von, ziel) { // Dijkstra zur nächsten Zelle in ziel
@@ -51,7 +51,7 @@ class Strassen {
   punkte(r) { const { nx, d, x0, y0 } = SG; return r.map(i => [x0 + i % nx * d, y0 + (i / nx | 0) * d]); }
   sperre(N, anl = true) { // Stellen, an denen keine Strasse bleiben kann: Bahnhöfe, Anlagen, Wasser
     const St = [...N.stations.values()].map(s => ({ s, V: N.vorplatz(s), c: Math.cos(s.a), k: Math.sin(s.a) })), A = !anl ? [] : [...N.strom.values()].filter(o => o.art !== 'mast').map(o => N.stromPunkt(o));
-    return p => N.imSee(p.x, p.y) || A.some(o => Math.hypot(o.x - p.x, o.y - p.y) < 34) || St.some(({ s, V, c, k }) => { const dx = p.x - s.x, dy = p.y - s.y, u = Math.abs(dx * c + dy * k), v = (dy * c - dx * k) * V.k; return u < s.len / 2 + 22 && v > -V.h - 5 && v < V.v + 8 && Math.abs(N.H(p.x, p.y) - s.z) < 9; });
+    return p => N.imSee(p.x, p.y) || N.drehBei(p.x, p.y, 74) || A.some(o => Math.hypot(o.x - p.x, o.y - p.y) < 34) || St.some(({ s, V, c, k }) => { const dx = p.x - s.x, dy = p.y - s.y, u = Math.abs(dx * c + dy * k), v = (dy * c - dx * k) * V.k; return u < s.len / 2 + 22 && v > -V.h - 5 && v < V.v + 8 && Math.abs(N.H(p.x, p.y) - s.z) < 9; });
   }
   umleiten(N, w, schlecht) { // nur das blockierte Stück neu führen, der Rest bleibt liegen
     let P = Strassen.form(w), neu = false; for (let runde = 0; runde < 4; runde++) {
@@ -86,7 +86,7 @@ class Strassen {
   /* ---------- An das Gleisnetz anpassen ---------- */
   neu(N) {
     const G = N.gel, land = JSON.stringify(G.p) + !!N.orte; if (land !== this.land) { this.land = land; this.weil = N.orte ? N.orte.map((o, i) => ({ x: o.x, y: o.y, a: o.a, k: 700 + i, typ: o.art === 'gut' ? 'I' : 'O', art: o.art, ew: o.ew, id: o.id, name: o.name })) : this.weiler(N); this.autos = []; } N.weil = N.orte ? null : this.weil;
-    const sig = land + '|' + [...N.stations.values()].map(s => { const V = N.vorplatz(s); return [s.id, s.x, s.y, s.a, s.len, s.typ, V.v | 0, V.k, s.zf].join(); }).join('|') + '#' + [...N.strom.values()].map(o => [o.id, o.zf].join()).join() + '#' + JSON.stringify(N.strJSON().r?.e || 0) + [...N.strX].join() + [...N.strA].map(([k, w]) => k + (w.f ? w.Q.join() : '')).join();
+    const sig = land + '|' + [...N.stations.values()].map(s => { const V = N.vorplatz(s); return [s.id, s.x, s.y, s.a, s.len, s.typ, V.v | 0, V.k, s.zf].join(); }).join('|') + '#' + [...N.strom.values()].map(o => [o.id, o.zf].join()).join() + '#' + [...N.dreh.values()].map(o => [o.x, o.y].join()).join() + '#' + JSON.stringify(N.strJSON().r?.e || 0) + [...N.strX].join() + [...N.strA].map(([k, w]) => k + (w.f ? w.Q.join() : '')).join();
     if (sig !== this.sig) {
       const st = [...N.stations.values()].map(s => ({ x: s.x, y: s.y, a: s.a, k: s.id, typ: s.typ === 'D' ? 'G' : s.typ === 'P' && (N.orte && N.ortBei(s.x, s.y) || s.ks && N.weilBei(s.x, s.y) || s.zf === 0) ? 'H' : s.typ, V: N.vorplatz(s), z: s.z, len: s.len, zf: s.zf ?? 1, neu: !!s.ks })).filter(s => Math.abs(N.H(s.x, s.y) - s.z) < 6);
       this.orte = [...this.weil.filter(w => N.orte || !st.some(s => Math.hypot(s.x - w.x, s.y - w.y) < (s.neu ? 260 : 900))), ...st]; this.roh = this.anlegen(N);

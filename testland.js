@@ -32,7 +32,7 @@ const ORTSKARTEN = { test: [
 ] };
 const Testland = {
   ziele: [ // Sprungliste in der Übersichtskarte: Name, x, y, Abstand
-    ['Drehkreuz Moosbrugg', 0, 0, 600], ['Stadt mit Hochhäusern', 7400, -340, 700], ['Altstadt aus Stein', -12600, -340, 600], ['Bergdorf', 3400, -6450, 500], ['Schloss und Fabrik', -12743, -240, 350], ['Betriebswerk', -13485, 0, 450], ['Abstellhalle', 14069, 0, 450], ['Schutzdach mit zwei Ausfahrten', 9380, -230, 450], ['Offene Abstellgleise', -4350, 230, 400],
+    ['Drehkreuz Moosbrugg', 0, 0, 600], ['Stadt mit Hochhäusern', 7400, -340, 700], ['Altstadt aus Stein', -12600, -340, 600], ['Bergdorf', 3400, -6450, 500], ['Schloss und Fabrik', -12743, -240, 350], ['Betriebswerk', -13485, 0, 450], ['Abstellhalle', 14069, 0, 450], ['Schutzdach mit zwei Ausfahrten', 9380, -230, 450], ['Offene Abstellgleise', -4350, 230, 400], ['Drehscheibe', -1560, 235, 190],
     ['Steinviadukt', -10861, -2207, 380], ['Betonviadukt', -10546, -3592, 380], ['Stahlfachwerk', -9840, -5040, 420], ['Tunnel im Bergsporn', -9640, -5400, 420], ['Kehrtunnel', 2398, -3987, 900], ['Gleis über Gleis', 11520, 0, 380],
     ['Bahnübergang', 2350, 0, 260], ['Strassenbrücke', 2950, 0, 300], ['Strassenunterführung', 3550, 0, 260], ['Containerterminal', -4350, -330, 400], ['Zementwerk', -10350, 330, 400], ['Kieswerk', 10400, 330, 400], ['Steinbruch', -2250, -330, 400], ['Sägerei', -8850, -330, 400], ['Verteilzentrum', 5150, -330, 400], ['Baustofflager', 9650, 330, 400],
     ['Speicherkraftwerk', 500, -3800, 900], ['Laufkraftwerk', 1372, -1364, 260], ['Unterwerk', 700, 330, 260], ['Netzanschluss', 820, 480, 260]],
@@ -70,6 +70,9 @@ SZENEN.demo = { name: 'Testlandschaft Moosbrugg', geld: 3e8, frei: true, bau() {
   }
   { // offene Abstellgleise
     const D = N.depotBauen(-4350, 230, Math.PI, 5, 200, 'frei', 'Abstellgleise Aarwil', 0); T.abzweig(N, AA, 1, 1, { n: D.n }, 'K');
+  }
+  { // Drehscheibe mit Rundschuppen
+    const p = N.drehPlan(-1560, 235, 0, 9), D = N.drehBauen(p); if (!D) throw Error('Drehscheibe: ' + p.grund); T.abzweig(N, MO, -1, 1, { n: D.n }, 'K');
   }
   const ein = (e, n) => { sig(e, n, 60, 'H'); if (N.edges.get(e.id).len > 1300) sig(e, n, 1060, 'V'); }; // Einfahrt: Vorsignal einen Kilometer vor dem Hauptsignal
   // Nebenbahn nach Süden mit Bergstation

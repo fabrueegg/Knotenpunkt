@@ -1,7 +1,7 @@
 /* Simulationskern: Gleisnetz, Fahrstrassen, Signale, Züge, Fahrplan. Ohne Grafik, läuft auch in Node.
    Einheiten: Meter, Sekunden. Ebene x (Ost), y (Süd). */
 'use strict';
-if (typeof module !== 'undefined') Object.assign(globalThis, require('./gelaende.js'), require('./flotte.js'), require('./geld.js'), require('./wetter.js'), require('./bauhilfe.js'), require('./ausbau.js'), require('./welt-daten.js'), require('./markt.js'), require('./strom.js'), require('./depot.js'), require('./signale.js'));
+if (typeof module !== 'undefined') Object.assign(globalThis, require('./gelaende.js'), require('./flotte.js'), require('./geld.js'), require('./wetter.js'), require('./bauhilfe.js'), require('./ausbau.js'), require('./welt-daten.js'), require('./markt.js'), require('./strom.js'), require('./depot.js'), require('./dreh.js'), require('./signale.js'));
 const SPUR = 8;            // Gleisabstand
 const GMAX = .027;         // Regel-Höchststeigung 27 ‰ wie auf den alten Bergstrecken
 const RMIN = 150;          // kleinster Radius
@@ -12,7 +12,7 @@ const norm = a => Math.atan2(Math.sin(a), Math.cos(a));
 const r2 = x => Math.round(x * 100) / 100;
 
 class Netz {
-  constructor() { this.nodes = new Map(); this.edges = new Map(); this.signals = new Map(); this.stations = new Map(); this.stops = new Map(); this.strom = new Map(); this.ltg = new Map(); this.strNeu(); this.ver = 0; this.nid = 1; this.see = null; this.vz = null; this.onSplit = null; this.setGelaende(null); this.rebuild(); }
+  constructor() { this.nodes = new Map(); this.edges = new Map(); this.signals = new Map(); this.stations = new Map(); this.stops = new Map(); this.strom = new Map(); this.ltg = new Map(); this.dreh = new Map(); this.strNeu(); this.ver = 0; this.nid = 1; this.see = null; this.vz = null; this.onSplit = null; this.setGelaende(null); this.rebuild(); }
   setGelaende(p) { this.gel = new Gelaende(p); this.see = p?.see || null; const o = typeof p?.ort === 'string' && Object.hasOwn(ORTSKARTEN, p.ort) ? ORTSKARTEN[p.ort] : null; if (o || this.ortK) this.orte = o; this.ortK = !!o; this.planSig = null; }
   H(x, y) { return this.gel.h(x, y); }
   grundZ(x, y) { return this.vz ?? Math.max(this.H(x, y) + KOFFER, (this.seeZ(x, y) ?? -104) + 5); }
@@ -177,7 +177,7 @@ class Netz {
   /* ---------- Abgeleitete Daten ---------- */
   rebuild() {
     const N = this.nodes, E = [...this.edges.values()]; this.ver++;
-    const teiche = [...this.strom.values()].filter(o => o.art === 'stau'), plaetze = [...this.strom.values()].filter(o => o.art !== 'mast' && o.art !== 'lauf').map(o => this.stromPunkt(o)), sig = [...this.stations.values()].map(s => [s.id, s.x, s.y, s.z, s.pl].join()).join('|') + '#' + [...teiche, ...plaetze].map(o => [o.x, o.y, o.z].join()).join('|'); if (sig !== this.planSig) { this.planSig = sig; this.gel.planie([...this.stations.values()], teiche, plaetze); }
+    const teiche = [...this.strom.values()].filter(o => o.art === 'stau'), plaetze = [...this.strom.values()].filter(o => o.art !== 'mast' && o.art !== 'lauf').map(o => this.stromPunkt(o)).concat(this.drehPlaetze()), sig = [...this.stations.values()].map(s => [s.id, s.x, s.y, s.z, s.pl].join()).join('|') + '#' + [...teiche, ...plaetze].map(o => [o.x, o.y, o.z, o.r].join()).join('|'); if (sig !== this.planSig) { this.planSig = sig; this.gel.planie([...this.stations.values()], teiche, plaetze); }
     for (const n of N.values()) n.ends = [[], []];
     for (const e of E) { N.get(e.a).ends[e.sa].push([e, 1]); N.get(e.b).ends[e.sb].push([e, -1]); e.sig = []; e.halte = []; e.kreuz = []; e.za = N.get(e.a).z; e.zb = N.get(e.b).z; e.gr = (e.zb - e.za) / e.len; }
     for (const g of this.signals.values()) this.edges.get(g.e)?.sig.push(g);
@@ -245,19 +245,19 @@ class Netz {
   }
   toJSON() {
     const w = (m, f) => [...m.values()].map(o => f.map(k => o[k]));
-    return { v: 2, nid: this.nid, gel: this.gel.p, see: this.see, n: w(this.nodes, ['id', 'x', 'y', 'a', 'z']), e: w(this.edges, ['id', 'a', 'sa', 'b', 'sb', 'p', 'br']), g: w(this.signals, ['id', 'e', 's', 'dir', 'kind', 'hold']), t: w(this.stations, ['id', 'name', 'x', 'y', 'a', 'z', 'typ', 'pl', 'len', 'ks', 'zf', 'dv', 'aus']), h: w(this.stops, ['id', 'st', 'nr', 'e', 's0', 's1', 'side', 'mod']), ...(this.strom.size ? { w: [...this.strom.values()].map(({ last_, ...o }) => o), l: w(this.ltg, ['id', 'a', 'b']) } : {}), ...this.strJSON() };
+    return { v: 2, nid: this.nid, gel: this.gel.p, see: this.see, n: w(this.nodes, ['id', 'x', 'y', 'a', 'z']), e: w(this.edges, ['id', 'a', 'sa', 'b', 'sb', 'p', 'br']), g: w(this.signals, ['id', 'e', 's', 'dir', 'kind', 'hold']), t: w(this.stations, ['id', 'name', 'x', 'y', 'a', 'z', 'typ', 'pl', 'len', 'ks', 'zf', 'dv', 'aus']), h: w(this.stops, ['id', 'st', 'nr', 'e', 's0', 's1', 'side', 'mod']), ...(this.strom.size ? { w: [...this.strom.values()].map(({ last_, ...o }) => o), l: w(this.ltg, ['id', 'a', 'b']) } : {}), ...(this.dreh.size ? { d: [...this.dreh.values()] } : {}), ...this.strJSON() };
   }
   load(j) {
     const r = (a, f) => new Map(a.map(v => [v[0], Object.fromEntries(f.map((k, i) => [k, v[i]]))]));
     this.nid = j.nid; this.setGelaende(j.gel || (j.see ? { s: 3, see: j.see } : null)); this.see = j.see || null;
-    this.nodes = r(j.n, ['id', 'x', 'y', 'a', 'z']); for (const n of this.nodes.values()) n.z ??= 0; this.edges = r(j.e, ['id', 'a', 'sa', 'b', 'sb', 'p', 'br']); this.strom = new Map((j.w || []).map(o => [o.id, { ...o }])); this.ltg = r(j.l || [], ['id', 'a', 'b']); this.strLade(j.r);
+    this.nodes = r(j.n, ['id', 'x', 'y', 'a', 'z']); for (const n of this.nodes.values()) n.z ??= 0; this.edges = r(j.e, ['id', 'a', 'sa', 'b', 'sb', 'p', 'br']); this.strom = new Map((j.w || []).map(o => [o.id, { ...o }])); this.ltg = r(j.l || [], ['id', 'a', 'b']); this.drehLade(j.d); this.strLade(j.r);
     for (const e of this.edges.values()) Netz.derive(e);
     this.signals = r(j.g, ['id', 'e', 's', 'dir', 'kind', 'hold']); this.stations = r(j.t, ['id', 'name', 'x', 'y', 'a', 'z', 'typ', 'pl', 'len', 'ks', 'zf', 'dv', 'aus']); for (const s of this.stations.values()) { s.z ??= 0; s.typ ??= 'P'; s.pl ??= true; s.len ??= 200; } this.stops = r(j.h, ['id', 'st', 'nr', 'e', 's0', 's1', 'side', 'mod']); for (const h of this.stops.values()) h.mod ??= modStd(h.s1 - h.s0, this.stations.get(h.st)?.typ);
     this.rebuild(); return this;
   }
 }
 
-Object.assign(Netz.prototype, Bauhilfe, Ausbau, Stromnetz, DepotNetz, SigNetz);
+Object.assign(Netz.prototype, Bauhilfe, Ausbau, Stromnetz, DepotNetz, DrehNetz, SigNetz);
 if (typeof module !== 'undefined') Object.assign(globalThis, { Netz, norm, r2, RMIN, SPUR });
 /* ================= Betrieb ================= */
 class Betrieb {

@@ -147,7 +147,7 @@ class Welt {
     this.prellBau(N, add);
     this.nahGleis = (x, y) => zelle.has(Math.round(x / K) + ',' + Math.round(y / K));
     { const G = this.glZ = new Map(); for (const l of hash.values()) for (const p of l) { if (p.t === 1) continue; const k = Math.floor(p.x / 24) * 4096 + Math.floor(p.y / 24); (G.get(k) || G.set(k, []).get(k)).push(p); } }
-    this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
+    this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.drehBau(N, add, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K))); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
     this.fahrleitung(N, E, P, add);
     this.orte(N, put, box, add); this.baeume(N);
     this.sigG.clear(); this.sm.clear();

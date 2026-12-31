@@ -27,7 +27,7 @@ const Kosten = {
     for (const s of N.signals.values()) { bau += P.signal[s.kind]; u += U.signal; }
     for (const s of N.stations.values()) { bau += s.typ === 'D' ? DEPOT[s.dv || 'frei'].preis : P.bahnhof[s.typ]; u += U.bahnhof; }
     for (const h of N.stops.values()) { const l = h.s1 - h.s0; const s = N.stations.get(h.st); bau += l * (s?.typ === 'D' ? DEPOT[s.dv || 'frei'].meter : P.perron[s?.typ || 'P']) + Kosten.module(h.mod); u += l * U.perron; }
-    if (N.strom?.size) { const k = N.stromKosten(); bau += k.bau; u += k.unterhalt; } { const k = N.strKosten(); bau += k.bau; u += k.unterhalt; } return { bau, unterhalt: u };
+    if (N.strom?.size) { const k = N.stromKosten(); bau += k.bau; u += k.unterhalt; } for (const o of N.dreh?.values() || []) { bau += DREH.bau(o); u += DREH.jahr(o); } { const k = N.strKosten(); bau += k.bau; u += k.unterhalt; } return { bau, unterhalt: u };
   },
 };
 
@@ -59,7 +59,7 @@ const Kasse = {
     const l = this.linien.find(l => l.id === L), wende = l?.zurueck ? (z.plan.length - 1) / 2 : z.plan.length - 1, rest = (i <= wende ? wende : z.plan.length - 1) - i; z.weg = z.last; z.last = f || rest <= 0 ? 0 : z.last * (1 - 1 / (rest + 1)); z.neuP = 0;
   },
   laufend(dt) {
-    const h = dt / 3600, werk = this.story ? 1 - .07 * (this.story.bonus?.werk || 0) : 1; for (const z of this.zuege) { if (z.wartet) continue; const m = ZUGKOSTEN[z.T.id][2] * h * werk * (1 - (z.pfl || 0)); this.buche('miete', -m, z.L); }
+    const h = dt / 3600, werk = this.story ? 1 - .07 * (this.story.bonus?.werk || 0) : 1; for (const z of this.zuege) { if (z.wartet) continue; const m = ZUGKOSTEN[z.T.id][2] * h * werk * (1 - (z.pfl || 0) - (DREH.lok(z.T) ? this.netz.drehRabatt() : 0)); this.buche('miete', -m, z.L); }
     this.uh ??= Kosten.netz(this.netz).unterhalt; this.buche('unterhalt', -this.uh * h * (this.story ? TARIF.unterhalt : 1)); const schuld = this.fin.kredit + Math.max(0, -this.fin.geld); if (schuld > 0) this.buche('zins', -schuld * PREIS.zins * h);
     if (this.fin.geld < 0 && !this.fin.frei && !this.fin.warnt) { this.fin.warnt = true; this.melde('Die Kasse ist leer. Bauen geht erst wieder mit Gewinn oder Kredit.', 'warn'); } if (this.fin.geld > 5e6) this.fin.warnt = false;
   },
