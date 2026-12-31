@@ -9,6 +9,14 @@ Object.assign(Geo.prototype, {
 });
 const STEIN = '#e3dccb', BETON = '#d5d4ce', STAHL = '#66766f';
 Object.assign(Welt.prototype, {
+  /* Prellböcke: überall, wo ein Gleis aufhört. Folgt allein aus dem Netz, darum verschwinden sie beim Anbauen von selbst und stehen in keinem Spielstand */
+  gleisenden(N) { const L = []; for (const n of N.nodes.values()) { const f = n.ends[0].length ? n.ends[1].length ? -1 : 1 : n.ends[1].length ? 0 : -1; if (f < 0 || N.bauart(n.z, n.x, n.y) === 1) continue; const [e] = n.ends[1 - f][0]; if (e.len > 6) L.push({ n: n.id, x: n.x, y: n.y, z: n.z, a: n.a + (f ? Math.PI : 0), st: e.a === n.id ? -e.gr : e.gr }); } return L; },
+  prellForm(g) { // Ursprung am Gleisende auf Schienenfuss, Züge kommen von -x
+    const q = (...a) => Welt.quader(g, ...a), st = '#4d5358', d = '#33383c', rot = '#c8261f', w = '#f1efe8'; for (const z of [-.76, .76]) { g.stab([-3.3, .22, z], [-1.25, 1.2, z], .13, st, .16); g.stab([-.35, .1, z], [-1.2, 1.15, z], .12, st, .16); q(-1.3, .62, z, .16, 1.15, .16, st); q(-1.9, .2, z, 3.3, .08, .26, d); for (const x of [-3.2, -1.3, -.4]) q(x, .2, z, .24, .14, .4, d); } q(-.85, .62, 0, .12, .12, 1.5, d); q(-1.3, .4, 0, .12, .12, 1.5, d);
+    q(-1.42, 1.06, 0, .22, .42, 2.7, w); for (const z of [-1.08, -.36, .36, 1.08]) q(-1.42, 1.06, z, .235, .435, .36, rot); for (const z of [-.87, .87]) { g.rohr([-1.95, 1.06, z], [-1.5, 1.06, z], .11, '#6d7276', 8); g.rohr([-2.02, 1.06, z], [-1.94, 1.06, z], .24, '#24272a', 12); const c = g.v(-2.02, 1.06, z, 0, 0, '#24272a'), R = []; for (let i = 0; i <= 12; i++) { const t = i / 12 * 6.2832; R.push(g.v(-2.02, 1.06 + Math.cos(t) * .24, z + Math.sin(t) * .24, 0, 0, '#24272a')); if (i) g.i.push(c, R[i - 1], R[i]); } }
+    q(-1.3, 1.75, 0, .08, 1, .08, st); q(-1.33, 2.2, 0, .08, .56, .56, w); q(-1.38, 2.2, 0, .03, .4, .4, rot); // Haltetafel
+  },
+  prellBau(N, add) { const L = this.gleisenden(N); this.prellI = null; if (!L.length) return; this.gPrell ||= (() => { const g = new Geo(); this.prellForm(g); return g.bau(); })(); const I = this.prellI = new THREE.InstancedMesh(this.gPrell, this.mBau, L.length), O = new THREE.Object3D(); O.rotation.order = 'YZX'; L.forEach((p, i) => { O.position.set(p.x, p.z, p.y); O.rotation.set(0, -p.a, Math.atan(p.st)); O.updateMatrix(); I.setMatrixAt(i, O.matrix); }); I.castShadow = I.receiveShadow = true; I.userData.fest = 1; add(I); },
   /* ---------- Eisenbahnbrücken: Steinviadukt, Betonviadukt, Stahlfachwerk ---------- */
   brueckenBau(N, P, add, tief) {
     const stein = new Geo(), bau = new Geo(), fertig = [], da = new Set(), T = []; this.trog = new Map(); this.brLage = [];
