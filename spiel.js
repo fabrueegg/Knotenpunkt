@@ -659,7 +659,7 @@ $('sed').oninput = e => { const E = edNeu(), i = e.target, v = +i.value, o = i.p
 $('sed').onchange = e => { const E = edNeu(), i = e.target; if (i.id === 'sedT') { zeitAuf(+i.value / 60); i.blur(); } if (i.id === 'sedL') E.h = i.checked ? g.t / 3600 % 24 : null; if (i.id === 'sedG') { g.fin.frei = i.checked; panel(); } };
 
 /* ---------- Schleife ---------- */
-let svv = 0, auto = 0, letzt = 0, ui = 0, sek = 0, fs = 0, gt = 0; const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let svv = 0, auto = 0, letzt = 0, ui = 0, sek = 0, fs = 0, fsN = 0, gt = 0; const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* Schärfe: gemessen wird die mittlere Bildzeit, einzelne Hänger zählen nicht. In Bewegung darf sie sinken, sobald die Kamera ruht, ist das Bild gleich wieder scharf. */
 const SF = { T: [], bew: 9, ruh: 9, still: 0, k: '', halt: 0, t: 0 };
 function schaerfe(dt) {
@@ -677,7 +677,7 @@ function bild(ts) {
   document.body.classList.toggle('mitP', !menu && !$('panel').classList.contains('zu'));
   if (!folgen) k.f = null; if (ziel) { const f = Math.min(1, dt * 9); k.x += (ziel[0] - k.x) * f; k.y += (ziel[1] - k.y) * f; if (Math.hypot(ziel[0] - k.x, ziel[1] - k.y) < W.px) ziel = null; }
   if (!Messlauf.takt(dt)) schaerfe(dt);
-  beiwerk(dt, tempo); if ((fs += dt) > .15) { fs = 0; W.fahrstrassen(g, zeigStr); W.signale(g.netz, g.bilder()); W.weichen(g); }
+  beiwerk(dt, tempo); if ((fs += dt) > .15) { fs = 0; fsN = 1; W.fahrstrassen(g, zeigStr); } else if (fsN === 1) { fsN = 2; W.signale(g.netz, g.bilder()); } else if (fsN === 2) { fsN = 0; W.weichen(g); } // reihum, damit kein Bild alles trägt
   Messlauf.marke(1); W.himmel(g, dt); W.bild(g.netz, dt); Messlauf.marke(2); if (!menu || $('labels').childElementCount) labelPos();
   ereignisse(dt); if (g.story && !menu && (auto += dt) > 25) { auto = 0; stand(); }
   if ((ui += dt) > .25) { ui = 0; ZE.takt(); wetterTakt(); $('zeit').textContent = uhr(g.t, innerWidth > 760 && !quer()); { const f = g.fin, k = $('kasse'); k.textContent = f.frei ? 'Geld ∞' : mio(f.geld, Math.abs(f.geld) < 1e8 ? 1 : 0); k.classList.toggle('minus', f.geld < 0 && !f.frei); }

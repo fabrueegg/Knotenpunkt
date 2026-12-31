@@ -32,6 +32,9 @@ function malSignal(kind, b) {
 
 const MOBIL = matchMedia('(pointer:coarse)').matches;
 /* ---------- Texturen, alle zur Laufzeit gezeichnet ---------- */
+function halbiert(t) { // Handy: das Bild ist nie so gross, dass die volle Feinheit zu sehen wäre, und der Speicher ist knapp
+  const c = t?.image; if (!MOBIL || !c?.getContext || c.width < 512 || t.userData.klein) return t; t.userData.klein = 1; t.image = leinwand(c.width / 2, c.height / 2, (x, w, h) => { x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, w, h); }); c.width = c.height = 1; t.needsUpdate = true; return t;
+}
 function leinwand(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }
 function tex(c, rep, srgb = true) { const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const korn = (x, w, h, n, farben, r, g) => { for (let i = 0; i < n; i++) { x.fillStyle = farben[r() * farben.length | 0]; const s = g * (.5 + r()); x.fillRect(r() * w, r() * h, s, s * (.7 + r() * .6)); } };
@@ -63,11 +66,14 @@ class Geo {
 }
 
 // Schatten auf beidseitigen Flächen: der Versatz geht immer zur Sonne hin, sonst beschatten sie sich selbst
-THREE.ShaderChunk.shadowmap_vertex = THREE.ShaderChunk.shadowmap_vertex.replace('shadowWorldNormal = inverseTransformDirection( transformedNormal, viewMatrix );', '$&\n\tif ( shadowWorldNormal.y < 0. ) shadowWorldNormal = - shadowWorldNormal;');
+THREE.ShaderChunk.shadowmap_vertex = THREE.ShaderChunk.shadowmap_vertex.replace('shadowWorldNormal = inverseTransformDirection( transformedNormal, viewMatrix );', '$&\n\t#if NUM_DIR_LIGHT_SHADOWS > 0\n\tif ( dot( shadowWorldNormal, vec3( directionalShadowMatrix[ 0 ][ 0 ].z, directionalShadowMatrix[ 0 ][ 1 ].z, directionalShadowMatrix[ 0 ][ 2 ].z ) ) > 0. ) shadowWorldNormal = - shadowWorldNormal;\n\t#endif');
 
 class Welt {
   constructor(canvas) {
     const R = this.R = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    { const V = new WeakMap(), alt = R.renderBufferDirect; R.renderBufferDirect = function (c, s, g, m, o, x) { // Einzel- und Serienobjekte mit gleichem Material: je eine Spielart, sonst sucht three bei jedem Wechsel das Programm neu
+      const k = o.isInstancedMesh ? o.instanceColor ? 2 : 1 : 0; let v = V.get(m); if (!v) V.set(m, v = [null, null, null]); if (!v[k]) v[k] = v.some(q => q === m) ? Object.create(m) : m; return alt.call(this, c, s, g, v[k], o, x); }; }
+    canvas.addEventListener('webglcontextrestored', () => this.bundNeu());
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; this.pr = this.prMax = Math.min(devicePixelRatio, MOBIL ? 1.75 : 2); R.setPixelRatio(this.pr);
     const S = this.S = new THREE.Scene(); S.fog = new THREE.Fog(F.dunst, 4000, 20000); S.background = new THREE.Color(F.dunst);
     this.cam = new THREE.PerspectiveCamera(38, 1, 1, 60000); this.k = { x: 0, y: 0, z: 0, d: 2600, yaw: -.35, p: .75 };
@@ -173,7 +179,7 @@ class Welt {
     this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.drehBau(N, add, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K))); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
     this.fahrleitung(N, E, P, add); this.fleckGleis(zelle, 'flG2');
     this.orte(N, put, box, add); this.baeume(N); this.fleckEnde();
-    this.teilen(); this.sm.clear();
+    this.teilen(); this.sm.clear(); this.sigK = null;
     for (const g of N.signals.values()) { const o = new THREE.Object3D(); this.sm.set(g.id, o); this.stelle(o, N.edges.get(g.e), g.s, g.dir); }
   }
   *tiefer(hash, Z, x, y) { const i = Math.floor(x / Z), j = Math.floor(y / Z); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) yield* hash.get((i + a + 4096) * 8192 + j + b + 4096) || []; }
@@ -198,6 +204,7 @@ class Welt {
   }
   textur(kind, b) { const k = SYS + kind + b.h + '/' + b.v; let t = this.tex.get(k); if (!t) { t = tex(malSignal(kind, b)); this.tex.set(k, t); } return t; }
   signale(N, B) {
+    { let k = SYS + (this.px < 3) + (this.px > .14) + Math.min(5, Math.max(1.25, this.px * 4)).toFixed(2) + Math.min(15, Math.max(1, this.px * 2.7)).toFixed(1); for (const [i, b] of B) k += i + ':' + b.h + b.v; if (this.sigK === k && this.sigS === this.sm.size) return; this.sigK = k; this.sigS = this.sm.size; }
     const O = new THREE.Object3D(), C = new THREE.Color(); let n = 0; const A = [], T = new Map(), k = Math.min(5, Math.max(1.25, this.px * 4)), r = Math.min(15, Math.max(1, this.px * 2.7));
     for (const g of N.signals.values()) {
       const o = this.sm.get(g.id), b = B.get(g.id); if (!o || !b) continue; const u = o.userData;
@@ -207,12 +214,19 @@ class Welt {
     if (!this.gM) this.signalObj(); this.sigI ||= new Map(); for (const [k, g, m, L] of [['m', this.gM, this.mM, A], ['r', this.gR, this.mM, A], ...[...T].map(([t, L]) => [t, this.gP, null, L])]) this.reihe(this.sigI, this.sigG, k, g, () => m || new THREE.MeshBasicMaterial({ transparent: true, alphaTest: .4, map: k }), L).castShadow = k === 'm'; for (const [k, I] of this.sigI) if (k !== 'm' && k !== 'r' && !T.has(k)) I.count = 0;
     this.disc.count = n; this.disc.instanceMatrix.needsUpdate = true; if (this.disc.instanceColor) this.disc.instanceColor.needsUpdate = true;
   }
+  vorrat(M, G, L) { // Wagen aller Züge in einem einzigen Puffer, je Bauform ein fester Abschnitt
+    let n = 0, neu = !this.zugP; for (const [g, E] of L) { const I = M.get(g); if (!I || I.userData.platz < E.L.length) neu = true; }
+    if (neu) { for (const [g, E] of L) { const I = M.get(g), p = Math.max(I?.userData.platz || 0, E.L.length + 2); if (!I) { const q = new THREE.InstancedMesh(g, E.m, 0); q.frustumCulled = false; q.matrixAutoUpdate = false; q.castShadow = q.receiveShadow = E.m !== this.mLa; G.add(q); M.set(g, q); q.userData.platz = p; } else I.userData.platz = p; } for (const I of M.values()) n += I.userData.platz;
+      const P = this.zugP = new THREE.InstancedInterleavedBuffer(new Float32Array(n * 16), 16, 1); P.setUsage(THREE.DynamicDrawUsage); n = 0; for (const I of M.values()) { I.userData.ab = n; I.instanceMatrix = new THREE.InterleavedBufferAttribute(P, 16, n * 16); n += I.userData.platz; } }
+    const F = this.zugP.array; for (const [g, I] of M) { const E = L.get(g), z = E ? E.L.length : 0; I.count = z; I.visible = z > 0; for (let i = 0, p = I.userData.ab * 16; i < z; i++) { const e = E.L[i].elements; for (let j = 0; j < 16; j++) F[p++] = e[j]; } } this.zugP.needsUpdate = true;
+  }
   reihe(M, G, k, g, mat, L) { // gleiche Formen in einem Aufruf; wächst bei Bedarf
     let I = M.get(k); if (!I || I.instanceMatrix.count < L.length) { const m = I ? I.material : mat(); if (I) { G.remove(I); I.dispose(); } I = new THREE.InstancedMesh(g, m, Math.ceil(L.length * 1.4) + 4); I.frustumCulled = false; I.matrixAutoUpdate = false; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.set(k, I); G.add(I); }
     const F = I.instanceMatrix.array; for (let i = 0, p = 0; i < L.length; i++) { const e = L[i].elements; for (let j = 0; j < 16; j++) F[p++] = e[j]; } I.count = L.length; I.visible = L.length > 0; if (L.length) { I.instanceMatrix.updateRange.count = L.length * 16; I.instanceMatrix.needsUpdate = true; } return I;
   }
+  kanteImBild(e) { const c = e.kugel ||= (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < e.xs.length; i++) { a = Math.min(a, e.xs[i]); b = Math.max(b, e.xs[i]); c = Math.min(c, e.ys[i]); d = Math.max(d, e.ys[i]); } return [(a + b) / 2, (c + d) / 2, Math.hypot(b - a, d - c) / 2 + 60]; })(); return this.imBild(c[0], Netz.at(e, e.len / 2).z, c[1], c[2] + this.k.d * .4); }
   fahrstrassen(g, an) {
-    const L = [], U = []; if (an) for (const z of g.zuege) for (const [a, b, f] of [[z.h, z.auth, '#ffd93b'], [g.heck(z), z.h, '#e8262d']]) { if (b < a + 1) continue; for (const i of g.belegt(z, a, b).iv) { const e = g.netz.edges.get(i.e); if (!e) continue; let s = i.a; for (const t of [...(this.tun.get(e.id) || []), { a: 1e9, b: 1e9 }]) { const x = Math.min(i.b, Math.max(s, t.a)); if (x > s + .5) L.push({ pts: Welt.teil(e, s, x), w: .5, f }); const y = Math.min(i.b, t.b); if (y > x + .5) U.push({ pts: Welt.teil(e, x, y), w: .9, f }); s = Math.max(s, y); if (s >= i.b) break; } } }
+    const L = [], U = []; if (an) for (const z of g.zuege) for (const [a, b, f] of [[z.h, z.auth, '#ffd93b'], [g.heck(z), z.h, '#e8262d']]) { if (b < a + 1) continue; for (const i of g.belegt(z, a, b).iv) { const e = g.netz.edges.get(i.e); if (!e || !this.kanteImBild(e)) continue; let s = i.a; for (const t of [...(this.tun.get(e.id) || []), { a: 1e9, b: 1e9 }]) { const x = Math.min(i.b, Math.max(s, t.a)); if (x > s + .5) L.push({ pts: Welt.teil(e, s, x), w: .5, f }); const y = Math.min(i.b, t.b); if (y > x + .5) U.push({ pts: Welt.teil(e, x, y), w: .9, f }); s = Math.max(s, y); if (s >= i.b) break; } } }
     for (const [m, l] of [[this.fahr, L], [this.fahrU, U]]) { m.visible = l.length > 0; if (l.length) { m.geometry.dispose(); m.geometry = this.bandGeo(l); } }
   }
 
@@ -282,11 +296,12 @@ class Welt {
       let c = z.flip ? g.heck(z) : z.h; const s = z.flip ? 1 : -1;
       for (const m of G.children) {
         const l = m.userData.l, a = this.ort(g, z, c + s * l * .16), b = this.ort(g, z, c + s * l * .84), r = m.userData.r; c += s * l; if (!a || !b) continue;
-        m.position.set((a.x + b.x) / 2, (a.z + b.z) / 2 + .17, (a.y + b.y) / 2); m.rotation.y = -Math.atan2(a.y - b.y, a.x - b.x) + (r ? Math.PI : 0); m.rotation.z = Math.atan2(a.z - b.z, l * .68) * (r ? -1 : 1); m.scale.set(l, k, k); if (m.userData.fein) m.userData.fein.visible = this.cam.position.distanceTo(m.position) < (MOBIL ? 260 : 480); m.updateMatrix(); if (this.alles) { if (m.userData.fein) m.userData.fein.visible = true; } else if (!this.imBild(m.position.x, m.position.y, m.position.z, 120)) continue; rein(m.geometry, m.material, m.matrix); if (m.userData.fein?.visible) rein(m.userData.fein.geometry, m.material, m.matrix); const La = m.userData.la; if (La) { const A = G.children[0], B = G.children[G.children.length - 1]; La[0].visible = m === (z.flip ? B : A); La[1].visible = m === (z.flip ? A : B); for (const q of La) if (q.visible) { q.updateMatrix(); rein(q.geometry, q.material, q.matrixWorld.multiplyMatrices(m.matrix, q.matrix)); } }
+        m.position.set((a.x + b.x) / 2, (a.z + b.z) / 2 + .17, (a.y + b.y) / 2); m.rotation.y = -Math.atan2(a.y - b.y, a.x - b.x) + (r ? Math.PI : 0); m.rotation.z = Math.atan2(a.z - b.z, l * .68) * (r ? -1 : 1); m.scale.set(l, k, k); if (m.userData.fein) m.userData.fein.visible = this.cam.position.distanceTo(m.position) < (MOBIL ? 260 : 480); m.updateMatrix(); if (this.alles) { if (m.userData.fein) m.userData.fein.visible = true; } else if (!this.imBild(m.position.x, m.position.y, m.position.z, 120)) continue; rein(m.geometry, m.material, m.matrix); if (m.userData.fein?.visible) rein(m.userData.fein.geometry, m.material, m.matrix); const La = m.userData.la; for (const q of m.children) if (q.visible && q !== m.userData.fein && !La?.includes(q)) { q.updateMatrix(); rein(q.geometry, q.material, q.matrixWorld.multiplyMatrices(m.matrix, q.matrix)); } // Ladung
+        if (La) { const A = G.children[0], B = G.children[G.children.length - 1]; La[0].visible = m === (z.flip ? B : A); La[1].visible = m === (z.flip ? A : B); for (const q of La) if (q.visible) { q.updateMatrix(); rein(q.geometry, q.material, q.matrixWorld.multiplyMatrices(m.matrix, q.matrix)); } }
       }
     }
     for (const [i, G] of this.zm) if (!da.has(i)) this.zm.delete(i);
-    this.zugI ||= new Map(); for (const [g, E] of R) { const I = this.reihe(this.zugI, this.zugG, g, g, () => E.m, E.L); I.castShadow = I.receiveShadow = E.m !== this.mLa; } for (const [g, I] of this.zugI) if (!R.has(g)) { I.count = 0; I.visible = false; }
+    this.vorrat(this.zugI ||= new Map(), this.zugG, R);
   }
   ort(g, z, c) { let p = z.path[0]; for (const q of z.path) if (q.o <= c) p = q; const e = g.netz.edges.get(p.e); return e ? Netz.at(e, Math.max(0, Math.min(e.len, g.sOf(p, c)))) : null; }
 
@@ -316,6 +331,7 @@ class Welt {
     C.near = Math.max(.8, Math.min(k.d * .2, (C.position.y - N.H(X, Y)) * .7)); C.far = k.d * 3 + 34000; C.updateProjectionMatrix(); C.updateMatrixWorld(); this.dom.position.copy(C.position); this.dom.scale.setScalar(C.far * .5);
     const si = this.sicht || { nah: 1, fern: 1 }; this.S.fog.near = k.d * 1.5 * Math.max(.75, si.nah) + 2500 * si.nah; this.S.fog.far = k.d * 3 + 24000 * si.fern;  if (this.uC) this.uC.value.copy(C.position); if (this.sterne) { this.sterne.position.copy(C.position); this.sterne.scale.setScalar(C.far * .45); }
     const s = this.sun, q = Math.min(1000, Math.max(60, k.d * .75)); const fs = k.d >= (MOBIL ? 900 : 2200); s.target.position.set(k.x, k.z, k.y); const sv = this.sonnV; sv ? s.position.set(k.x + sv.x * q * 1.93, k.z + sv.y * q * 1.93, k.y + sv.z * q * 1.93) : s.position.set(k.x - q * 1.1, k.z + q * 1.5, k.y - q * .5); const sc = s.shadow.camera; if (sc.right !== q) { sc.left = sc.bottom = -q; sc.right = sc.top = q; sc.near = 1; sc.far = q * 5; sc.updateProjectionMatrix(); }
+    { const V = this.v7 ||= [0, 1, 2].map(() => new THREE.Vector3()), [L, A, B] = V, t = 2 * q / s.shadow.mapSize.x; L.copy(s.position).sub(s.target.position).normalize(); A.set(0, 1, 0).cross(L).normalize(); B.crossVectors(L, A); for (const a of [A, B]) { const w = a.dot(s.target.position), d = Math.round(w / t) * t - w; s.position.addScaledVector(a, d); s.target.position.addScaledVector(a, d); } } // Schattenkarte rastet auf ihre Bildpunkte ein, sonst flimmern die Ränder beim Schieben
     if (fs) { s.position.x += 1e6; s.target.position.x += 1e6; } if (fs !== this.schFern) { this.schFern = fs; s.shadow.needsUpdate = true; } s.shadow.autoUpdate = !fs; // Von weit oben ohne Schatten, aber ohne Umschalten: sonst übersetzt der Treiber alle Programme neu
     this.naturBild(N, C, dt); this.teilSicht(C);
     this.R.render(this.S, C);

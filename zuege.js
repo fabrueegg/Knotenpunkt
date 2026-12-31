@@ -44,7 +44,7 @@ const VORBILD = (() => {
 })();
 const Rollmaterial = {
   wagen(m, art, l) {
-    const key = m + art + (m === 'gut' ? '_' + l : ''); if (this.wm.has(key)) return this.wm.get(key); const r = VORBILD.quer[m] ? this.fahrzeug(m, art, l) : m === 'gut' ? this.gueter(art, l) : this.kasten(m, art === 7 || art === 8 ? 0 : art); this.wm.set(key, r); return r;
+    const key = m + art + (m === 'gut' ? '_' + l : ''); if (this.wm.has(key)) return this.wm.get(key); const r = VORBILD.quer[m] ? this.fahrzeug(m, art, l) : m === 'gut' ? this.gueter(art, l) : this.kasten(m, art === 7 || art === 8 ? 0 : art); this.wm.set(key, r); for (const k of ['map', 'specularMap']) halbiert(r.m?.[k]); return r;
   },
   seitenbild(m, art, L) { // kleine Seitenansicht ohne 3D-Aufbau
     const key = m + art; this.sb ||= new Map(); if (this.sb.has(key)) return this.sb.get(key); const v = VORBILD.quer[m]; let c;

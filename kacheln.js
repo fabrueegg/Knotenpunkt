@@ -1,6 +1,10 @@
 'use strict';
 /* Knotenpunkt – Netzbild in Kacheln: gezeichnet wird nur, was im Bild liegt und grösser als ein Bildpunkt ist.
    Das ursprüngliche Objekt bleibt als Halter stehen (Sichtbarkeit wie bisher), zeichnet selbst aber nichts mehr. */
+const LEER = new Float32Array(0);
+const abdruck = (a, h, n = a.length) => { const q = new Uint32Array(a.buffer, a.byteOffset, n); for (let i = 0; i < n; i++) h = Math.imul(h ^ q[i], 16777619); return h ^ h >>> 15; };
+const inhalt = c => { // Kennung nach Inhalt: nach einem Umbau bleibt, was gleich aussieht, auf der Grafikkarte liegen
+  const u = c.userData; if (u.inh) return u.inh; let h = 2166136261, n; if (c.isInstancedMesh) { n = c.count; h = abdruck(c.instanceMatrix.array, h, n * 16); if (c.instanceColor) h = abdruck(c.instanceColor.array, h, n * 3); } else { const A = c.geometry.attributes; n = A.position.count + '/' + (c.geometry.index?.count || 0); for (const k in A) if (k !== 'normal') h = abdruck(A[k].array, h); } return u.inh = h + ':' + n; };
 const TEIL = { G: 2000, I: 1200, rand: 16 };
 const Kacheln = {
   teilGeo(g, K) { // Dreiecke nach Lage auf Kacheln verteilen
@@ -85,19 +89,21 @@ const Kacheln = {
       const g = c.geometry, u = c.userData, S = u.S || g.boundingSphere, gr = u.gr || W.get(o.material) || 0, k = [nah.has(o) ? 'n' : str.has(o) ? 's' : '', c.isInstancedMesh ? 'i' + g.id + (c.instanceColor ? 'f' : '') : (c.isMesh ? 'm' : 'l') + Object.keys(g.attributes), o.material.id, o.castShadow, o.receiveShadow, o.renderOrder, u.teile ? '' : u.ab === 1, u.bis || 0, gr ? Math.ceil(Math.log2(gr)) : '', Math.floor(S.center.x / Z), Math.floor(S.center.z / Z)].join('|');
       (G.get(k) || G.set(k, { L: [], S: [], o, gr: 0 }).get(k)).L.push(c); const E = G.get(k); E.S.push(S); E.gr = Math.max(E.gr, gr);
     }
-    const T = this.teile = [], F = []; for (const [k, E] of G) { const sig = E.L.map(c => c.uuid).join(), a = alt.get(k); if (a?.sig === sig) { neu.set(k, a); alt.delete(k); T.push(a.m); continue; } const m = this.mischen(E, k); neu.set(k, { sig, m, eigen: E.L.length > 1 }); this.bundG.add(m); T.push(m); F.push(m); }
-    for (const a of alt.values()) { this.bundG.remove(a.m); if (a.eigen) { if (a.m.isInstancedMesh) a.m.dispose(); else a.m.geometry.dispose(); } }
+    const T = this.teile = [], F = []; for (const [k, E] of G) { const sig = E.L.map(inhalt).join(), a = alt.get(k); if (a?.sig === sig) { neu.set(k, a); alt.delete(k); T.push(a.m); continue; } const m = this.mischen(E, k); neu.set(k, { sig, m }); this.bundG.add(m); T.push(m); F.push(m); }
+    for (const a of alt.values()) { this.bundG.remove(a.m); if (a.m.isInstancedMesh) a.m.dispose(); else a.m.geometry.dispose(); }
+    if (!this.behalten) for (const m of F) for (const a of m.isInstancedMesh ? [m.instanceMatrix, m.instanceColor] : Object.values(m.geometry.attributes)) a?.onUpload(function () { this.array = LEER; }); // liegt jetzt auf der Grafikkarte, die Stücke selbst bleiben für den nächsten Umbau
     this.warm = [...(this.warm || []).filter(m => m.parent), ...F];
   },
   mischen({ L, S, o, gr }, k) {
+    if (o.material.transparent) o.material.forceSinglePass = true; // flache Flächen: ein Durchgang reicht
     const c0 = L[0]; let m, B = S[0]; if (L.length > 1) { const x = new THREE.Box3(); for (const s of S) for (const v of [-s.radius, s.radius]) x.expandByPoint(new THREE.Vector3(s.center.x + v, s.center.y + v, s.center.z + v)); B = new THREE.Sphere(x.getCenter(new THREE.Vector3()), 0); for (const s of S) B.radius = Math.max(B.radius, B.center.distanceTo(s.center) + s.radius); }
-    const zus = (A, n) => { const R = new A[0].constructor(n); let i = 0; for (const a of A) { R.set(a, i); i += a.length; } return R; };
+    const zus = (A, n) => { if (A.length < 2) return A[0]; const R = new A[0].constructor(n); let i = 0; for (const a of A) { R.set(a, i); i += a.length; } return R; };
     if (c0.isInstancedMesh) {
       let n = 0; for (const c of L) n += c.count; m = new THREE.InstancedMesh(c0.geometry, o.material, 0); m.count = n; m.boundingSphere = B;
-      if (L.length < 2) { m.instanceMatrix = c0.instanceMatrix; m.instanceColor = c0.instanceColor; } else { m.instanceMatrix = new THREE.InstancedBufferAttribute(zus(L.map(c => c.instanceMatrix.array.subarray(0, c.count * 16)), n * 16), 16); if (c0.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(zus(L.map(c => c.instanceColor.array.subarray(0, c.count * 3)), n * 3), 3); }
+      m.instanceMatrix = new THREE.InstancedBufferAttribute(zus(L.map(c => c.instanceMatrix.array.subarray(0, c.count * 16)), n * 16), 16); if (c0.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(zus(L.map(c => c.instanceColor.array.subarray(0, c.count * 3)), n * 3), 3);
     } else {
-      let g = c0.geometry; if (L.length > 1) {
-        g = new THREE.BufferGeometry(); let nv = 0, ni = 0; for (const c of L) { const q = c.geometry; nv += q.attributes.position.count; ni += q.index ? q.index.count : 0; }
+      const g = new THREE.BufferGeometry(); {
+        let nv = 0, ni = 0; for (const c of L) { const q = c.geometry; nv += q.attributes.position.count; ni += q.index ? q.index.count : 0; }
         for (const [name, a] of Object.entries(c0.geometry.attributes)) g.setAttribute(name, new THREE.BufferAttribute(zus(L.map(c => c.geometry.attributes[name].array), nv * a.itemSize), a.itemSize, a.normalized));
         if (ni) { const I = new (nv < 65536 ? Uint16Array : Uint32Array)(ni); let i = 0, v = 0; for (const c of L) { const q = c.geometry, x = q.index.array; for (let j = 0; j < x.length; j++) I[i++] = x[j] + v; v += q.attributes.position.count; } g.setIndex(new THREE.BufferAttribute(I, 1)); }
         g.boundingSphere = B;
@@ -108,9 +114,10 @@ const Kacheln = {
   vorwaermen(N, bewegt) { // hinter der Ladeanzeige einmal alles zeichnen, damit Programme, Formen und Texturen schon auf der Grafikkarte liegen
     const k = { ...this.k }, voll = [...this.teile || [], ...this.bMesh || []]; let S = null, b = 1e9; for (const s of N.stations.values()) { const d = Math.hypot(s.x - k.x, s.y - k.y); if (s.typ === 'P' && d < b) { b = d; S = s; } }
     this.alles = true; for (const m of voll) m.frustumCulled = false;
-    for (let i = 0; i < 6; i++) { Object.assign(this.k, { x: S ? S.x : k.x, y: S ? S.y : k.y, d: 60, p: .2, yaw: 1.2, f: null }); bewegt(); this.bild(N); if (!i) { this.alles = false; for (const m of voll) m.frustumCulled = true; this.warm = []; for (const Z of this.wK || []) Z.st = -1; } this.teilK = this.bK = null; }
+    for (let i = 0; i < 6; i++) { Object.assign(this.k, { x: S ? S.x : k.x, y: S ? S.y : k.y, d: 60, p: .2, yaw: 1.2, f: null }); bewegt(); if (!i) { for (const o of [this.regen, this.flocken, this.sterne, this.keil]) if (o) o.visible = true; if (this.keil) this.keil.count ||= 1; } this.bild(N); if (!i) { this.alles = false; for (const m of voll) m.frustumCulled = true; this.warm = []; for (const Z of this.wK || []) Z.st = -1; } this.teilK = this.bK = null; }
     Object.assign(this.k, k); bewegt(); this.bild(N);
   },
+  bundNeu() { for (const a of this.bund?.values() || []) { this.bundG.remove(a.m); if (a.m.isInstancedMesh) a.m.dispose(); else a.m.geometry.dispose(); } this.bund = new Map(); this.warm = []; this.teilen(); }, // nach verlorener Grafikkarte
   fernForm(g) { // einfachere Form für die Ferne, falls vorhanden
     if (g === this.gStap) return this.gStapF ||= (() => { const f = new Geo(), Q = (...a) => Welt.quader(f, ...a); Q(0, 1.3, 0, 11.9, 2.52, 2.38, '#f4f4f4'); for (const x of [-5.95, 5.95]) for (const z of [-1.12, 1.12]) Q(x, 1.3, z, .16, 2.6, .2, '#c4c4c4'); return f.bau(); })();
     const i = (this.wagP || []).indexOf(g); return i < 0 ? null : (this.wagF ||= [])[i] ||= wagenForm(PKW[i], i, 2);
