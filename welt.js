@@ -93,7 +93,7 @@ class Welt {
   bauNetz(N) {
     this.netzV = (this.netzV || 0) + 1;
     this.gelaende(N);
-    for (const o of [...this.netzG.children]) { this.netzG.remove(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
+    for (const o of [...this.netzG.children]) { this.netzG.remove(o); this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
     const E = [...N.edges.values()], add = (m, o) => { if (o) m.renderOrder = o; m.frustumCulled = false; this.netzG.add(m); return m; };
     // Stützpunkte je Gleis
     const Z = 8, hash = new Map(), hk = (i, j) => (i + 4096) * 8192 + j + 4096, P = new Map(), Zo = this.zonen(N); this.tun.clear();
@@ -150,7 +150,7 @@ class Welt {
     this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.drehBau(N, add, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K))); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
     this.fahrleitung(N, E, P, add);
     this.orte(N, put, box, add); this.baeume(N);
-    this.sigG.clear(); this.sm.clear();
+    this.teilen(); this.sigG.clear(); this.sm.clear();
     for (const g of N.signals.values()) { const o = this.signalObj(); this.sigG.add(o); this.sm.set(g.id, o); this.stelle(o, N.edges.get(g.e), g.s, g.dir); }
   }
   *tiefer(hash, Z, x, y) { const i = Math.floor(x / Z), j = Math.floor(y / Z); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) yield* hash.get((i + a + 4096) * 8192 + j + b + 4096) || []; }
@@ -182,7 +182,7 @@ class Welt {
       o.visible = this.px < 3; o.scale.setScalar(k); const d = 2 + 1.1 * k; o.position.set(u.x + u.lx * d, u.z - .4, u.y + u.ly * d);
       if (n < 700 && this.px > .14) { O.position.set(u.x + u.lx * r * 1.4, u.z, u.y + u.ly * r * 1.4); O.scale.setScalar(g.kind === 'V' ? r * .65 : r); O.updateMatrix(); this.disc.setMatrixAt(n, O.matrix); this.disc.setColorAt(n++, C.set(g.kind === 'V' ? (b.v === 'W' ? '#f09000' : '#12a04e') : b.h ? '#12a04e' : '#d8121a')); }
     }
-    this.disc.count = n; this.disc.instanceMatrix.needsUpdate = true; if (this.disc.instanceColor) this.disc.instanceColor.needsUpdate = true;
+    this.sigG.updateMatrixWorld(true); this.disc.count = n; this.disc.instanceMatrix.needsUpdate = true; if (this.disc.instanceColor) this.disc.instanceColor.needsUpdate = true;
   }
   fahrstrassen(g, an) {
     const L = [], U = []; if (an) for (const z of g.zuege) for (const [a, b, f] of [[z.h, z.auth, '#ffd93b'], [g.heck(z), z.h, '#e8262d']]) { if (b < a + 1) continue; for (const i of g.belegt(z, a, b).iv) { const e = g.netz.edges.get(i.e); if (!e) continue; let s = i.a; for (const t of [...(this.tun.get(e.id) || []), { a: 1e9, b: 1e9 }]) { const x = Math.min(i.b, Math.max(s, t.a)); if (x > s + .5) L.push({ pts: Welt.teil(e, s, x), w: .5, f }); const y = Math.min(i.b, t.b); if (y > x + .5) U.push({ pts: Welt.teil(e, x, y), w: .9, f }); s = Math.max(s, y); if (s >= i.b) break; } } }
@@ -288,7 +288,7 @@ class Welt {
     C.near = Math.max(.8, Math.min(k.d * .2, (C.position.y - N.H(X, Y)) * .7)); C.far = k.d * 3 + 34000; C.updateProjectionMatrix(); C.updateMatrixWorld(); this.dom.position.copy(C.position); this.dom.scale.setScalar(C.far * .5);
     const si = this.sicht || { nah: 1, fern: 1 }; this.S.fog.near = k.d * 1.5 * Math.max(.75, si.nah) + 2500 * si.nah; this.S.fog.far = k.d * 3 + 24000 * si.fern;  if (this.uC) this.uC.value.copy(C.position); if (this.sterne) { this.sterne.position.copy(C.position); this.sterne.scale.setScalar(C.far * .45); }
     const s = this.sun, q = Math.min(1000, Math.max(60, k.d * .75)); s.castShadow = k.d < (MOBIL ? 900 : 2200); s.target.position.set(k.x, k.z, k.y); const sv = this.sonnV; sv ? s.position.set(k.x + sv.x * q * 1.93, k.z + sv.y * q * 1.93, k.y + sv.z * q * 1.93) : s.position.set(k.x - q * 1.1, k.z + q * 1.5, k.y - q * .5); const sc = s.shadow.camera; if (sc.right !== q) { sc.left = sc.bottom = -q; sc.right = sc.top = q; sc.near = 1; sc.far = q * 5; sc.updateProjectionMatrix(); }
-    this.naturBild(N, C, dt);
+    this.naturBild(N, C, dt); this.teilSicht(C);
     this.R.render(this.S, C);
   }
   strahl(cx, cy) { const v = new THREE.Vector3(cx / this.w * 2 - 1, 1 - cy / this.h * 2, .5).unproject(this.cam).sub(this.cam.position).normalize(); return v; }

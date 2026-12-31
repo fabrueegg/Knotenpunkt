@@ -24,6 +24,7 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 | `sim.js`, `signale.js`, `depot.js` | Gleisnetz, Zugfahrten, Signale, Depots |
 | `testland.js` | Testlandschaft der Sandbox mit fertigem Netz |
 | `dreh.js`, `drehbild.js` | Drehscheibe mit Rundschuppen |
+| `kacheln.js` | Netzbild in Kacheln, zeichnet nur Sichtbares |
 | `geld.js`, `markt.js`, `strom.js` | Kosten, Aufträge, Bahnstrom |
 | `story.js`, `lehre.js`, `welt-daten.js` | Kapitel, Anleitung, Landkarte |
 | `welt.js`, `welt2.js`, `natur*.js`, `himmel.js` | 3D-Darstellung und Landschaft |
@@ -38,4 +39,4 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 
 Ausgenommen sind die beiliegenden Fremdteile mit eigener Lizenz: Three.js (`three.min.js`, MIT) und die Schrift Inter (`inter.woff2`, SIL Open Font License, siehe `inter-LIZENZ.txt`).
 
-Stand: Prototyp 27
+Stand: Prototyp 28
