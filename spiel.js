@@ -649,7 +649,15 @@ $('sed').oninput = e => { const E = edNeu(), i = e.target, v = +i.value, o = i.p
 $('sed').onchange = e => { const E = edNeu(), i = e.target; if (i.id === 'sedT') { zeitAuf(+i.value / 60); i.blur(); } if (i.id === 'sedL') E.h = i.checked ? g.t / 3600 % 24 : null; if (i.id === 'sedG') { g.fin.frei = i.checked; panel(); } };
 
 /* ---------- Schleife ---------- */
-let svv = 0, auto = 0, letzt = 0, ui = 0, sek = 0, fs = 0, fps = .016, pt = 0, gt = 0; const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let svv = 0, auto = 0, letzt = 0, ui = 0, sek = 0, fs = 0, gt = 0; const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* Schärfe: gemessen wird die mittlere Bildzeit, einzelne Hänger zählen nicht. In Bewegung darf sie sinken, sobald die Kamera ruht, ist das Bild gleich wieder scharf. */
+const SF = { T: [], bew: 9, ruh: 9, still: 0, k: '', halt: 0, t: 0 };
+function schaerfe(dt) {
+  const k = W.k, key = [k.x | 0, k.y | 0, k.d * 4 | 0, k.yaw * 200 | 0, k.p * 200 | 0].join(); SF.t += dt; if (key !== SF.k) { if (SF.still > .3) SF.T = []; SF.k = key; SF.still = 0; } else { const vor = SF.still; SF.still += dt; if (vor <= .3 && SF.still > .3) SF.T = []; }
+  const ruhe = SF.still > .3, max = W.prMax, art = ruhe ? 'ruh' : 'bew'; SF.bew = Math.min(max, SF.bew); SF.ruh = Math.min(max, SF.ruh); if (dt && dt < .1) SF.T.push(dt);
+  if (SF.T.length >= 40) { const m = SF.T.sort((a, b) => a - b)[20]; SF.T = []; if (m > (ruhe ? .045 : .031)) { SF[art] = Math.max(ruhe ? Math.min(max, 1.25) : .9, SF[art] * .85); SF.halt = SF.t + 12; } else if (m < .024 && (SF.t > SF.halt || m < .0145)) SF[art] = Math.min(max, SF[art] * 1.25); }
+  const soll = ruhe ? Math.max(SF.ruh, SF.bew) : SF.bew; if (Math.abs(W.pr - soll) > .01) W.pr = soll;
+}
 function bild(ts) {
   requestAnimationFrame(bild); const dt = Math.min(.1, (ts - letzt) / 1000 || 0); letzt = ts; let r = dt * tempo;
   while (r > 1e-6) { const s = Math.min(.5, r); g.schritt(s); r -= s; if ((sek += s) >= 1) { sek = 0; zielTick(g); } }
@@ -658,7 +666,7 @@ function bild(ts) {
   if ((kw = kw || '') !== (kw = [W.w, W.h, innerWidth, innerHeight].join()) && g) { tools(); optionen(); const q = tipp && (tool === 'bahnhof' && start ? { ...start, z: g.netz.H(start.x, start.y) } : platz || start && startOrt()); neuZ = true; if (q && !folgen) { const w = W.schirm(q.x, q.y, q.z); if (!w || w[0] < 90 || w[0] > W.w - 40 || w[1] < 60 || w[1] > W.h - 60) hinC(q.x, q.y); } } kreuzLage(); if (neuZ) { neuZ = false; hover(); }
   document.body.classList.toggle('mitP', !menu && !$('panel').classList.contains('zu'));
   if (!folgen) k.f = null; if (ziel) { const f = Math.min(1, dt * 9); k.x += (ziel[0] - k.x) * f; k.y += (ziel[1] - k.y) * f; if (Math.hypot(ziel[0] - k.x, ziel[1] - k.y) < W.px) ziel = null; }
-  if (dt && dt < .1) { fps += (dt - fps) * .04; if ((pt += dt) > 2.5) { pt = 0; if (fps > .03 && W.pr > .9) W.pr = Math.max(.85, W.pr * .82); else if (fps < .0175 && W.pr < W.prMax) W.pr = Math.min(W.prMax, W.pr * 1.12); } }
+  schaerfe(dt);
   W.zuege(g); W.verkehr(g, dt, tempo); W.menschen(g, dt, tempo); W.verlad(g, dt, tempo); W.drehTakt(g, dt, tempo); if ((fs += dt) > .15) { fs = 0; W.fahrstrassen(g, zeigStr); W.signale(g.netz, g.bilder()); W.weichen(g); }
   W.himmel(g, dt); W.bild(g.netz, dt); if (!menu || $('labels').childElementCount) labelPos();
   ereignisse(dt); if (g.story && !menu && (auto += dt) > 25) { auto = 0; stand(); }

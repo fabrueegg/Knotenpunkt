@@ -58,6 +58,9 @@ class Geo {
   bau() { const g = new THREE.BufferGeometry(), A = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); A('position', this.p, 3); A('off', this.o, 2); A('uv', this.u, 2); A('color', this.c, 3); g.setIndex(this.i); g.computeVertexNormals(); return g; }
 }
 
+// Schatten auf beidseitigen Flächen: der Versatz geht immer zur Sonne hin, sonst beschatten sie sich selbst
+THREE.ShaderChunk.shadowmap_vertex = THREE.ShaderChunk.shadowmap_vertex.replace('shadowWorldNormal = inverseTransformDirection( transformedNormal, viewMatrix );', '$&\n\tif ( shadowWorldNormal.y < 0. ) shadowWorldNormal = - shadowWorldNormal;');
+
 class Welt {
   constructor(canvas) {
     const R = this.R = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
@@ -93,7 +96,7 @@ class Welt {
   bauNetz(N) {
     this.netzV = (this.netzV || 0) + 1;
     this.gelaende(N);
-    for (const o of [...this.netzG.children]) { this.netzG.remove(o); this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
+    this.landStand(N); for (const o of [...this.netzG.children]) { this.netzG.remove(o); if (o.userData.ab) continue; this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
     const E = [...N.edges.values()], add = (m, o) => { if (o) m.renderOrder = o; m.frustumCulled = false; this.netzG.add(m); return m; };
     // Stützpunkte je Gleis
     const Z = 8, hash = new Map(), hk = (i, j) => (i + 4096) * 8192 + j + 4096, P = new Map(), Zo = this.zonen(N); this.tun.clear();
@@ -103,12 +106,19 @@ class Welt {
       P.set(e.id, L); this.tun.set(e.id, N.abschnitte(e).filter(a => a.t === 1));
     }
     const nachbarn = p => { const l = [0, 0], i = Math.floor(p.x / Z), j = Math.floor(p.y / Z); for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) for (const q of hash.get(hk(i + a, j + b)) || []) { if (q.e === p.e || Math.abs(q.z - p.z) > 5) continue; const dx = q.x - p.x, dy = q.y - p.y, o = dx * p.nx + dy * p.ny; if (Math.abs(dx * p.ny - dy * p.nx) > 5.5 || Math.abs(o) < .25 || Math.abs(o) > 15.5) continue; const k = o < 0 ? 0 : 1, w = Math.abs(o); if (!l[k] || w < l[k]) l[k] = w; } return l; };
-    const bett = new Geo(), kies = new Geo(), sch = new Geo(), bau = new Geo(), stein = new Geo(), deck = [], unter = [], box = [], put = (x, y, z, a, sx, sy, sz, f) => box.push([x, y, z, a, sx, sy, sz, f]), pfeiler = [];
+    let bett, kies, sch, bau, stein, deck, unter = []; const box = [], put = (x, y, z, a, sx, sy, sz, f) => box.push([x, y, z, a, sx, sy, sz, f]);
     const zelle = new Set(), K = 14, tief = (x, y, z) => { for (const q of this.tiefer(hash, Z, x, y)) if (q.z < z - 4) return true; return false; };
-    for (const e of E) {
+    const frei = this.endN = new Map(this.gleisenden(N).map(q => [q.n, q]));
+    for (const L of P.values()) { let v = ''; for (const p of L) if (p.t !== 1) { const X = Math.round(p.x / K), Y = Math.round(p.y / K), k = X + ',' + Y; if (k === v) continue; v = k; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) zelle.add((X + a) + ',' + (Y + b)); } }
+    // Gleise in Gruppen nach Gegend: neu gebaut wird nur, wo sich ein Gleis oder ein Nachbar geändert hat
+    const alles = unter = [], alt = this.glC || new Map(), glC = this.glC = new Map(), boden = this.landH.split('|')[0], fp = new Map(), GR = new Map(); for (const e of E) { const L = P.get(e.id); let h = 7; const m = v => { h = (Math.imul(h, 31) + (v * 100 | 0)) | 0; }, F = [1e9, 1e9, -1e9, -1e9]; for (const p of L) { m(p.x); m(p.y); m(p.z); m(p.H); m(p.t); m(p.s); for (const z of p.oh) { m(z.a); m(z.b); m((z.w ? 1 : 0) + (z.i ? 2 + (z.i[0] ? 4 : 0) + (z.i[1] ? 8 : 0) : 0)); } if (p.x < F[0]) F[0] = p.x; if (p.y < F[1]) F[1] = p.y; if (p.x > F[2]) F[2] = p.x; if (p.y > F[3]) F[3] = p.y; } for (const q of e.halte) { m(q.s0); m(q.s1); m(q.side); } m(frei.has(e.a) ? 1 : 0); m(frei.has(e.b) ? 1 : 0); fp.set(e.id, { h, F }); const q = L[L.length >> 1], k = Math.floor(q.x / 3000) + ',' + Math.floor(q.y / 3000); (GR.get(k) || GR.set(k, []).get(k)).push(e); }
+    for (const [gk, EE] of GR) {
+      const F = [1e9, 1e9, -1e9, -1e9]; for (const e of EE) { const f = fp.get(e.id).F; F[0] = Math.min(F[0], f[0] - 25); F[1] = Math.min(F[1], f[1] - 25); F[2] = Math.max(F[2], f[2] + 25); F[3] = Math.max(F[3], f[3] + 25); } let sig = boden + '|' + EE.map(e => e.id).join() + '|'; for (const e of E) { const q = fp.get(e.id), f = q.F; if (f[0] < F[2] && f[2] > F[0] && f[1] < F[3] && f[3] > F[1]) sig += e.id + ':' + q.h + ','; }
+      const c = alt.get(gk); if (c?.sig === sig) { alt.delete(gk); glC.set(gk, c); for (const [id, L] of c.P) P.set(id, L); for (const o of c.netze) this.netzG.add(o); alles.push(...c.unter); box.push(...c.box); continue; }
+      bett = new Geo(); kies = new Geo(); sch = new Geo(); bau = new Geo(); stein = new Geo(); deck = []; unter = []; const b0 = box.length;
+    for (const e of EE) {
       const L = P.get(e.id);
       for (const p of L) {
-        if (p.t !== 1) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) zelle.add((Math.round(p.x / K) + a) + ',' + (Math.round(p.y / K) + b));
         const nb = nachbarn(p), gr = p.z - KOFFER; p.s2 = [-1, 1].map((k, i) => {
           if (p.oh.some(z => z.i?.[i])) return { w: 2.2, h: gr, eben: true, fix: true };
           if (nb[i]) return { w: Math.max(2.2, nb[i] / 2 + .3), h: gr, eben: true }; const halt = e.halte.some(h => h.side === k && p.s > h.s0 - 3 && p.s < h.s1 + 3), w0 = halt ? 7.4 : 3.5; let w = w0 + .5, h = gr;
@@ -136,17 +146,26 @@ class Welt {
               f(1, .24, '#0c0d0f'); { const m = q((w2 - w1) / 2, 0); put(m[0], o.z + T + .2, m[2], o.a, 1.3, .55, w1 + w2 + .6, '#c4bcab'); put(m[0], o.z + T - .75, m[2], o.a, .5, .28, w1 + w2, '#b5ad9b'); } } }
         }
       }); ab(); if (rd.length) deck.push(rd);
+      for (const [p, d] of [[L[0], -1], [L[L.length - 1], 1]]) { // freies Gleisende: Schotter und Planum laufen schräg aus
+        if (!frei.has(d < 0 ? e.a : e.b) || p.t !== 0) continue; const c = Math.cos(p.a) * d, s = Math.sin(p.a) * d, g = -KOFFER, [l, r] = p.s2, il = Math.min(l.w, l.w0 || l.w), ir = Math.min(r.w, r.w0 || r.w), O = [-l.w, -il, 0, ir, r.w], ort = (o, v) => [p.x + p.nx * o + c * v, p.y + p.ny * o + s * v];
+        const pr = [[-2.9, g], [-1.75, 0], [1.75, 0], [2.9, g]], bv = (o, y, v, u) => { const [x, z] = ort(o, v); return bett.v(x, p.z + y, z, u, p.s / 2.4 + v / 2.4, '#fff', p.nx * o, p.ny * o); }, B = [pr.map(([o, y], i) => bv(o, y, 0, [0, .2, .8, 1][i])), pr.map(([o], i) => bv(o * 1.04, g - .02, .95, [0, .2, .8, 1][i]))]; if (d < 0) B.reverse(); bett.streifen(B);
+        const h = N.H(...ort(0, 3.2)) - p.z - g, V = 1.3 + Math.max(.9, Math.abs(h) * (h > 0 ? .8 : 1.4)), H = o => N.H(...ort(o, V)) - p.z + .1, q = (o, y, v, f) => { const [x, z] = ort(o, v); return bau.v(x, p.z + y, z, 0, 0, f); }, rand = [l.eben ? g : l.h - p.z + .25, g, g, g, r.eben ? g : r.h - p.z + .25], F = [O.map((o, i) => q(o, rand[i], 0, '#8c8871')), O.map((o, i) => q(o, rand[i], 1.3, '#8c8871')), O.map(o => q(o, H(o), V, '#8a9a5b'))]; if (d < 0) F.reverse(); bau.streifen(F);
+        if (p.auf || h > -.35) deck.push([0, 1.3, V - .2].map(v => ({ ...p, x: p.x + c * v, y: p.y + s * v })));
+      }
       // Tunnelröhre als gestrichelte Linie
       for (const a of this.tun.get(e.id)) for (let s = a.a; s < a.b; s += 36) unter.push({ pts: Welt.teil(e, s, Math.min(a.b, s + 22)), w: 1.1, f: '#2b2f3a' });
     }
+      const netze = [], dazu = (g, t, o) => { if (g.p.length) { const m = add(new THREE.Mesh(g.bau(), t), o); m.userData.ab = 'gleis'; netze.push(m); return m; } return {}; }; dazu(bett, this.mBett).receiveShadow = true; dazu(kies, this.mKies).receiveShadow = true; dazu(sch, this.mSch); dazu(bau, this.mBau).receiveShadow = true; { const q = dazu(stein, this.mStein); q.receiveShadow = q.castShadow = true; }
+      const d = new Geo(); for (const l of deck) { if (l.length < 2) continue; const re = l.map(p => { const w = p.s2 ? [p.s2[0].w, p.s2[1].w] : [4, 4], o = [-w[0], -w[0] * .5, 0, w[1] * .5, w[1]]; return o.map(k => { const x = p.x + p.nx * k, y = p.y + p.ny * k; return d.v(x, N.H(x, y) + .28, y); }); }); d.streifen(re); } if (d.p.length) { const dg = d.bau(); for (const [t, o] of [[this.mD1, -9], [this.mD2, -8]]) { const m = add(new THREE.Mesh(dg, t), o); m.userData.ab = 'gleis'; netze.push(m); } }
+      alles.push(...unter); glC.set(gk, { sig, netze, unter, box: box.slice(b0), P: EE.map(e => [e.id, P.get(e.id)]) });
+    }
+    for (const c of alt.values()) this.abWeg(c); unter = alles;
     if (E.length) {
-      const m = add(new THREE.Mesh(bett.bau(), this.mBett)); m.receiveShadow = true; if (kies.p.length) add(new THREE.Mesh(kies.bau(), this.mKies)).receiveShadow = true; this.weichenBau(N, Zo, sch, add, put); this.schienen = add(new THREE.Mesh(sch.bau(), this.mSch)); for (const [g, t] of [[bau, this.mBau], [stein, this.mStein]]) { const q = add(new THREE.Mesh(g.bau(), t)); q.receiveShadow = true; q.castShadow = g === stein; }
-      const d = new Geo(); for (const l of deck) { if (l.length < 2) continue; const re = l.map(p => { const w = p.s2 ? [p.s2[0].w, p.s2[1].w] : [4, 4], o = [-w[0], -w[0] * .5, 0, w[1] * .5, w[1]]; return o.map(k => { const x = p.x + p.nx * k, y = p.y + p.ny * k; return d.v(x, N.H(x, y) + .28, y); }); }); d.streifen(re); } const dg = d.bau(); add(new THREE.Mesh(dg, this.mD1), -9); add(new THREE.Mesh(dg, this.mD2), -8);
+      sch = new Geo(); this.weichenBau(N, Zo, sch, add, put); if (sch.p.length) add(new THREE.Mesh(sch.bau(), this.mSch));
       const u = add(new THREE.Mesh(this.bandGeo(unter), this.mUnter), 5); u.userData.unter = 1;
     }
     this.prellBau(N, add);
-    this.nahGleis = (x, y) => zelle.has(Math.round(x / K) + ',' + Math.round(y / K));
-    { const G = this.glZ = new Map(); for (const l of hash.values()) for (const p of l) { if (p.t === 1) continue; const k = Math.floor(p.x / 24) * 4096 + Math.floor(p.y / 24); (G.get(k) || G.set(k, []).get(k)).push(p); } }
+    { const G = this.glRoh = new Map(); for (const l of hash.values()) for (const p of l) { if (p.t === 1) continue; const k = Math.floor(p.x / 24) * 4096 + Math.floor(p.y / 24); (G.get(k) || G.set(k, []).get(k)).push(p); } this.gleisFrage(zelle, K); }
     this.strassenBau(N, add, put); if (!E.length) this.wei = []; this.brueckenBau(N, P, add, tief); this.drehBau(N, add, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K))); this.stromBau(N, add, put, (x, y) => zelle.add(Math.round(x / K) + ',' + Math.round(y / K)));
     this.fahrleitung(N, E, P, add);
     this.orte(N, put, box, add); this.baeume(N);

@@ -35,10 +35,11 @@ class Strassen {
 
   /* ---------- Netz aus Dörfern, Landstrassen und Feldwegen ---------- */
   dorfstrassen(N, o) { // Haupt- und Querstrassen in örtlichen Koordinaten (u längs, v quer)
-    o.platz = o.tore = null; if ('ODP'.includes(o.typ)) return this.ortsnetz(N, o); const c = Math.cos(o.a), k = Math.sin(o.a), W = (u, v) => [o.x + c * u - k * v, o.y + k * u + c * v], R = []; let nr = 0; const strasse = (art, ...Q) => { const P = Strassen.teilen(Q.map(q => W(...q))); let n = P.findIndex(p => N.imSee(p.x, p.y) || N.gel.neigung(p.x, p.y) > .22); if (n < 0) n = P.length; const key = `s${o.k}.${nr++}`; if (n > 4 && !N.strX.has(key)) R.push({ art, P: P.slice(0, n), ort: o.k, key }); };
-    if (o.typ === 'I') { strasse(1, [0, 8], [70, 8], [112, 14]); strasse(1, [0, 8], [-70, 8], [-112, 14]); return R; }
-    if (o.typ === 'H') { const v = o.V.k * (o.V.v + 20), e = v + o.V.k * 9; strasse(1, [0, v], [60, v], [82, v + o.V.k * 2], [104, e]); strasse(1, [0, v], [-60, v], [-82, v + o.V.k * 2], [-104, e]); return R; }
-    if (o.typ === 'G') { const v = o.V.k * Math.max(78, o.V.v + 44); strasse(1, [0, v], [170, v]); strasse(1, [0, v], [-170, v]); return R; }
+    o.platz = o.tore = null; if ('ODP'.includes(o.typ)) return this.ortsnetz(N, o); const c = Math.cos(o.a), k = Math.sin(o.a), W = (u, v) => [o.x + c * u - k * v, o.y + k * u + c * v], R = []; const strasse = (art, ...Q) => { const P = Strassen.teilen(Q.map(q => W(...q))); let n = P.findIndex(p => N.imSee(p.x, p.y) || N.gel.neigung(p.x, p.y) > .22); if (n < 0) n = P.length; Fl.push(n > 4 ? P.slice(0, n) : []); }, Fl = [], X = i => N.strX.has(`s${o.k}.${i}`);
+    const paar = () => { const [r, l] = [X(0) ? [] : Fl[0], X(1) ? [] : Fl[1]]; if (X(2) || !r.length && !l.length) return R; const ein = r.length && l.length; R.push({ art: 1, P: [...l.slice(ein ? 1 : 0).reverse(), ...r], ort: o.k, key: `s${o.k}.${ein ? 2 : r.length ? 0 : 1}`, mi: l.length ? l.length - 1 : 0 }); return R; };
+    if (o.typ === 'I') { strasse(1, [0, 8], [70, 8], [112, 14]); strasse(1, [0, 8], [-70, 8], [-112, 14]); return paar(); }
+    if (o.typ === 'H') { const v = o.V.k * (o.V.v + 20), e = v + o.V.k * 9; strasse(1, [0, v], [60, v], [82, v + o.V.k * 2], [104, e]); strasse(1, [0, v], [-60, v], [-82, v + o.V.k * 2], [-104, e]); return paar(); }
+    if (o.typ === 'G') { const v = o.V.k * Math.max(78, o.V.v + 44); strasse(1, [0, v], [170, v]); strasse(1, [0, v], [-170, v]); return paar(); }
     return R;
   }
   weiler(N) { // kleine Dörfer unabhängig von Bahnhöfen
@@ -62,21 +63,28 @@ class Strassen {
     }
     return neu ? { ...w, f: 1, Q: Strassen.fest(P) } : w;
   }
-  anlegen(N) {
+  anlegen(N, runde = 0) {
+    if (!runde) { this.neuGelegt = null; for (const [k, w] of [...N.strA]) if (w.f === 1 && !w.k) N.strA.delete(k); if (N.strA.size && ![...N.strA.values()].some(w => w.f === 2)) for (const [k, w] of [...N.strA]) if (!w.k) N.strA.delete(k); } // Spielstand vor Prototyp 29: automatische Strassen einmal neu legen
     this.raster(N); const O = this.orte, V = [], Z = this.Z = new Map(), A = N.strA, X = N.strX, da = new Set(), nimm = (w, ziel = true) => { V.push(w); if (ziel) w.P.forEach((p, i) => { const z = this.zelle(p.x, p.y); if (!Z.has(z)) Z.set(z, [w, i]); }); }, sperre = this.sperre(N), sperreA = this.sperre(N, false);
-    const okey = o => `o${o.k}:${o.x | 0},${o.y | 0},${o.a.toFixed(2)}`; for (const o of O) { o.key = okey(o); o.str = this.dorfstrassen(N, o); } O.sort((a, b) => a.x - b.x);
+    const okey = o => `o${o.k}:${o.x | 0},${o.y | 0},${o.a.toFixed(2)}`; for (const o of O) { o.key = okey(o); o.str = this.dorfstrassen(N, o); } O.sort((a, b) => a.x - b.x); for (const o of O) if (o.tore) { for (const s of o.str) for (let i = 0; i < s.P.length; i += 4) { const z = this.zelle(s.P[i].x, s.P[i].y); this.kost[z] = Math.max(this.kost[z], 14); } } for (const o of O) for (const t of o.tore || []) this.kost[this.zelle(t.x, t.y)] = 1;
     const auto = (key, o) => { const w = A.get(key), r = { art: w.art ?? (key[0] === 'a' ? 1 : 0), key, P: Strassen.form(w), an: o }; return r; };
-    const ortZiel = (o, ziel) => { for (const s of o.str) nimm(s, ziel && !o.tore); if (!o.tore) return; for (const s of o.str) for (let i = 0; i < s.P.length; i += 4) { const z = this.zelle(s.P[i].x, s.P[i].y); this.kost[z] = Math.max(this.kost[z], 14); } for (const t of o.tore) this.kost[this.zelle(t.x, t.y)] = 1; if (ziel) for (const t of o.tore) { const z = this.zelle(t.x, t.y); if (!Z.has(z)) Z.set(z, [t.w, t.i, t]); } };
+    const ortZiel = (o, ziel) => { for (const s of o.str) nimm(s, ziel && !o.tore); if (!o.tore) return; if (ziel) for (const t of o.tore) { const z = this.zelle(t.x, t.y); if (!Z.has(z)) Z.set(z, [t.w, t.i, t]); } };
     // Bestehende Strassen bleiben liegen und weichen nur dort aus, wo etwas im Weg steht
     const rand = O.length ? [N.gel.R.x0 + 150, -N.gel.R.x0 - 150] : [], anl = [...N.strom.values()].filter(o => o.art !== 'mast' && o.zf !== 0), soll = new Set([...O.map(o => o.key), ...rand.map(x => 'r' + x), ...anl.map(o => `a${o.id}:${N.stromPunkt(o).x | 0}`)]);
-    for (const k of [...A.keys()]) { const w = A.get(k); if (!soll.has(k) || X.has(k)) { A.delete(k); continue; } if (!w.Q) continue; const u = this.umleiten(N, w, k[0] === 'a' ? sperreA : sperre); if (!u) A.delete(k); else if (u !== w) A.set(k, u); }
+    for (const k of [...A.keys()]) { const w = A.get(k); if (!soll.has(k) && k[0] !== 'v' || X.has(k)) { A.delete(k); continue; } if (!w.Q) continue; const u = this.umleiten(N, w, k[0] === 'a' ? sperreA : sperre); if (!u) A.delete(k); else if (u !== w) A.set(k, u); }
     for (const w of N.strE.values()) nimm({ art: w.art, P: Strassen.teilen(w.Q), eigen: w.id, key: 'e' + w.id, q: w.q });
     for (const o of O) { const w = A.get(o.key), hat = !!w || X.has(o.key); if (hat) { da.add(o.key); if (w?.Q) nimm(auto(o.key, o)); } if (hat || o.zf === 0) ortZiel(o, hat); }
     for (const k of A.keys()) if (k[0] !== 'o' && A.get(k).Q) nimm(auto(k), k[0] !== 'a');
     const verbinde = (P, key, kurz = 0) => { let L = this.landweg(N, Array.isArray(P) ? P : [P], Z); if (!L) return null; if (kurz) { const i = L.findIndex(p => Math.hypot(p.x - P.x, p.y - P.y) > kurz); if (i < 0 || i > L.length - 3) return null; L = L.slice(i); } A.set(key, { f: 1, Q: Strassen.fest(L) }); return auto(key); };
-    let erst = !da.size && !N.strE.size; for (const o of O) { if (da.has(o.key) || o.zf === 0) continue; const S = o.str[0]; if (!S) continue; if (erst) A.set(o.key, { f: 0, Q: null }); else { const w = verbinde(this.anfang(o), o.key); if (w) nimm(w); } ortZiel(o, true); erst = false; }
+    let erst = !da.size && !N.strE.size; const offen = O.filter(o => !da.has(o.key) && o.zf !== 0 && o.str[0]), weit = new Map(offen.map(o => [o, 1e9])); let gesehen = 0; // immer der Ort, der dem Netz am nächsten liegt
+    while (offen.length) { for (; gesehen < V.length; gesehen++) { const w = V[gesehen]; if (w.key[0] === 'a') continue; const P = w.P; for (let i = 0; i < P.length; i += 12) for (const o of offen) weit.set(o, Math.min(weit.get(o), Math.hypot(P[i].x - o.x, P[i].y - o.y))); } let nr = 0; if (!erst) offen.forEach((o, i) => { if (weit.get(o) < weit.get(offen[nr])) nr = i; }); const [o] = offen.splice(nr, 1); if (erst) A.set(o.key, { f: 0, Q: null }); else { const w = verbinde(this.anfang(o), o.key); if (w) nimm(w); } ortZiel(o, true); erst = false; }
     for (const x of rand) { const key = 'r' + x; if (A.has(key) || X.has(key)) continue; let b = null; for (let j = -20; j <= 20; j++) { const i = this.zelle(x, j * 100); if (this.kost[i] < 5 && (b === null || this.h[i] < this.h[b])) b = i; } if (b === null) continue; const w = verbinde({ x, y: SG.y0 + (b / SG.nx | 0) * SG.d }, key); if (w) nimm(w); }
-    for (const o of anl) { const p = N.stromPunkt(o), key = `a${o.id}:${p.x | 0}`; if (A.has(key) || X.has(key)) continue; const w = verbinde(p, key, 23); if (w) nimm(w, false); }
+    for (const w of V) if (w.key[0] === 'a') w.P.forEach((p, i) => { const z = this.zelle(p.x, p.y); if (!Z.has(z)) Z.set(z, [w, i]); });
+    for (const o of anl) { const p = N.stromPunkt(o), key = `a${o.id}:${p.x | 0}`; if (A.has(key) || X.has(key)) continue; const w = verbinde(p, key, 23); if (w) nimm(w); }
+    { const nr = new Map([...A.keys()].map((k, i) => [k, i])), q = w => w.eigen || w.ort || !nr.has(w.key) ? -1 : nr.get(w.key); V.sort((a, b) => q(a) - q(b)); } // immer in der Reihenfolge, in der sie entstanden sind
+    const E = this.entwirren(V), krumm = runde < 2 ? E.filter(e => e.weg > 40 && A.get(e.w.key)?.Q && A.get(e.w.key).f !== 2 && !this.neuGelegt?.has(e.w.key) && !A.get(e.w.key).k) : []; if (krumm.length) { this.neuGelegt = new Set([...(this.neuGelegt || []), ...krumm.map(e => e.w.key)]); for (const e of krumm) A.delete(e.w.key); return this.anlegen(N, runde + 1); }
+    for (const e of E) { const i = V.indexOf(e.w); if (e.P) V[i] = { ...e.w, P: e.P }; else V.splice(i, 1); }
+    if ([...A.values()].some(w => w.f === 1)) this.verbinden(N, V, A); for (const w of A.values()) if (w.Q && w.f === 1) w.f = 2; this.ecken(V); // geprüft: bleibt ab jetzt liegen
     // Feldwege zweigen quer ab
     const F = []; for (const w of V.filter(w => !w.art && !w.eigen && !w.ort)) { let hz = (N.gel.p?.s || 1) * 31 + 5, nr = 0; for (const c of w.key) hz = (hz * 33 + c.charCodeAt(0)) % 2147483; const r = zufall(hz + 1); for (let i = 14 + (r() * 20 | 0); i < w.P.length - 14; i += 30 + (r() * 34 | 0)) {
       const p = w.P[i], q = w.P[i + 1]; let a = Math.atan2(q.y - p.y, q.x - p.x) + (r() < .5 ? 1.5 : -1.5), x = p.x, y = p.y; const Q = [[x, y]], n = 5 + r() * 12 | 0; for (let j = 0; j < n; j++) { a += (r() - .5) * .5; const X = x + Math.cos(a) * 45, Y = y + Math.sin(a) * 45; if (N.imSee(X, Y) || N.gel.neigung(X, Y) > .3 || Math.abs(X) > -N.gel.R.x0 - 300 || Math.abs(Y) > -N.gel.R.y0 - 300 || this.kost[this.zelle(X, Y)] > 5 || j > 1 && Z.has(this.zelle(X, Y))) break; x = X; y = Y; Q.push([x, y]); } const hof = r() < .55, key = `f${w.key}.${nr++}`; if (Q.length > 3 && !X.has(key)) F.push({ art: 2, P: Strassen.glaetten(Q, 4), hof, key }); } }
@@ -94,6 +102,7 @@ class Strassen {
     let K = this.kreuzen(N); // liegt ein neues Gleis längs auf einer Strasse, nur dieses Stück neu führen
     const schlecht = K.wege.filter(w => w.zu > 5 && !w.ort && !w.eigen && N.strA.get(w.key)?.Q); if (schlecht.length) { this.raster(N); for (const w of schlecht) { const L = w.P.filter(p => p.weg), a = N.strA.get(w.key), u = this.umleiten(N, a, p => L.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 9)); if (u && u !== a) N.strA.set(w.key, u); else if (!a.f) N.strA.delete(w.key); } this.roh = this.anlegen(N); K = this.kreuzen(N); }
     this.sig = land + '|' + sig.slice(land.length + 1, sig.lastIndexOf('#')) + '#' + JSON.stringify(N.strJSON().r?.e || 0) + [...N.strX].join() + [...N.strA].map(([k, w]) => k + (w.f ? w.Q.join() : '')).join();
+    const ab = this.abdruck(K); if (ab === this.abD && this.wege.length === K.wege.length) { this.anbindung(N); return; } this.abD = ab;
     this.wege = K.wege; const alt = this.ue; this.ue = K.ue; for (const u of this.ue) { const a = alt.find(a => Math.hypot(a.x - u.x, a.y - u.y) < 5); u.w = a?.w || 0; u.zu = a?.zu || false; } this.knoepfe(); this.knoten(N); this.anbindung(N); this.verkehr(); this.v++;
   }
   /* Wie gut ist ein Bahnhof erreichbar? Ohne Strasse kommen weniger Leute, mit mehreren Hauptstrassen mehr. */
@@ -147,13 +156,13 @@ class Strassen {
   /* ---------- Entwürfe für Vorschau und Werkzeug ---------- */
   zufahrtPlan(N, o) { // Strasse, die ein Bahnhof oder eine Anlage hier von selbst bekäme
     if (!this.Z || !this.kost) return null; const k0 = this.kost, k = this.kost = k0.slice(), { d, x0, y0, nx, ny } = SG, um = (x, y, r) => { for (let j = Math.max(0, Math.ceil((y - r - y0) / d)); j <= Math.min(ny - 1, (y + r - y0) / d); j++) for (let q = Math.max(0, Math.ceil((x - r - x0) / d)); q <= Math.min(nx - 1, (x + r - x0) / d); q++) if (Math.hypot(x0 + q * d - x, y0 + j * d - y) < r) k[j * nx + q] = 1e5; }; let P = o;
-    if (o.V) { const c = Math.cos(o.a), w = Math.sin(o.a), v = o.typ !== 'P' ? o.V.k * Math.max(78, o.V.v + 44) : o.V.k * (o.V.v + 20); for (let u = -o.len / 2 - 330; u <= o.len / 2 + 330; u += 60) um(o.x + c * u, o.y + w * u, 72); P = { x: o.x - w * v, y: o.y + c * v }; }
+    if (o.V) { const c = Math.cos(o.a), w = Math.sin(o.a), v = o.typ !== 'P' ? o.V.k * Math.max(78, o.V.v + 44) : o.V.k * (o.V.v + 20); for (let u = -o.len / 2 - 330; u <= o.len / 2 + 330; u += 60) um(o.x + c * u, o.y + w * u, 72); const e = o.typ === 'I' ? 112 : o.typ !== 'P' ? 170 : 104, q = u => ({ x: o.x + c * u - w * v, y: o.y + w * u + c * v }); P = [{ ...q(-e), a: o.a + Math.PI }, { ...q(e), a: o.a }, { ...q(0), a: o.a + o.V.k * Math.PI / 2 }]; }
     if (o.V && o.typ === 'P' && !(o.V.ort || o.zf === 0)) { const O = { ...o, k: o.id > 0 ? o.id : N.nid }; O.str = this.ortsnetz(N, O); if (O.str.length) P = this.anfang(O); } const L = this.landweg(N, Array.isArray(P) ? P : [{ ...P, a: o.V ? o.a + o.V.k * Math.PI / 2 : null }], this.Z); this.kost = k0; return L;
   }
-  anfang(o) { return o.tore || [{ x: o.str[0].P[0].x, y: o.str[0].P[0].y, a: o.V ? o.a + o.V.k * Math.PI / 2 : null }]; } // Ortseingänge oder Vorplatz
+  anfang(o) { if (o.tore) return o.tore; const P = o.str[0].P, m = P[o.str[0].mi || 0], n = P.length - 1, e = (p, q) => ({ x: p.x, y: p.y, a: Math.atan2(p.y - q.y, p.x - q.x) }); return [e(P[0], P[2]), e(P[n], P[n - 2]), { x: m.x, y: m.y, a: o.V ? o.a + o.V.k * Math.PI / 2 : null }]; } // Ortseingänge oder Vorplatz
   landweg(N, von, Z) { // günstigste Verbindung ab einem der Anfänge, mündet rechtwinklig oder läuft in einen Ortseingang
     let b = null; for (const p of von) { const q = this.suche(p, Z); if (q && (!b || q.c < b.q.c)) b = { p, q }; } if (!b) return null; const { p, q } = b, [zw, zi, tor] = Z.get(q.i), e = tor || zw.P[zi], M = this.punkte(q.r.slice(1, -1)), v = M[M.length - 1] || [p.x, p.y]; let a1 = tor ? tor.a : null;
-    if (a1 === null) { const s = zw.P[Math.max(0, zi - 1)], t = zw.P[Math.min(zw.P.length - 1, zi + 1)], a = Math.atan2(t.y - s.y, t.x - s.x); a1 = zi < 2 || zi > zw.P.length - 3 ? null : a + (Math.cos(a) * (v[1] - e.y) - Math.sin(a) * (v[0] - e.x) > 0 ? 1 : -1) * Math.PI / 2; }
+    if (a1 === null) { const s = zw.P[Math.max(0, zi - 1)], t = zw.P[Math.min(zw.P.length - 1, zi + 1)], a = Math.atan2(t.y - s.y, t.x - s.x); const n = zw.P.length - 1; a1 = zi < 2 && n > 2 ? Math.atan2(zw.P[0].y - zw.P[2].y, zw.P[0].x - zw.P[2].x) : zi > n - 2 && n > 2 ? Math.atan2(zw.P[n].y - zw.P[n - 2].y, zw.P[n].x - zw.P[n - 2].x) : a + (Math.cos(a) * (v[1] - e.y) - Math.sin(a) * (v[0] - e.x) > 0 ? 1 : -1) * Math.PI / 2; }
     return this.zug(N, [[p.x, p.y], ...M, [e.x, e.y]], { a0: p.a, a1 });
   }
   nah(x, y, r) { let b = null; for (const w of this.wege) { if (w.P[0].x === undefined) continue; for (const p of w.P) { const d = Math.hypot(p.x - x, p.y - y); if (d < r && (!b || d < b.d)) b = { d, w, s: p.s, p }; } } return b; }

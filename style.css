@@ -1,5 +1,5 @@
 @font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:light;--blau:#17357e;--gelb:#ffd21f;--rot:#d8232a;--ink:#14171f;--grau:#5b6270;--li:#dfe2e8}
+:root{color-scheme:light only;--blau:#17357e;--gelb:#ffd21f;--rot:#d8232a;--ink:#14171f;--grau:#5b6270;--li:#dfe2e8}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#dfe6d0;color:var(--ink);font:15px/1.45 Inter,"Helvetica Neue",Arial,sans-serif}
@@ -221,3 +221,10 @@ button,#top,#tools,#opt{user-select:none;-webkit-user-select:none;touch-action:m
 
 #laden{position:fixed;inset:0;z-index:20;display:grid;place-content:center;background:var(--blau);color:#fff;font-size:20px;font-weight:600}#laden[hidden]{display:none}#laden p{margin:0;padding-top:46px;background:repeating-linear-gradient(90deg,var(--gelb) 0 10px,#0000 10px 26px) 0 12px/100% 18px no-repeat,linear-gradient(#fff,#fff) 0 16px/100% 3px no-repeat,linear-gradient(#fff,#fff) 0 24px/100% 3px no-repeat}
 #menu.leer{background:var(--blau)}
+/* Kopfzeile: nichts überlappt, auch nicht bei grosser Systemschrift */
+#top>*{flex:none}#top .flat{white-space:nowrap}#uhr{min-width:0;flex:0 1 auto!important}#uhr>*{flex:none}
+@media (max-width:560px) and (orientation:portrait){#top{gap:5px;padding:0 6px}#top .flat{padding:4px 8px;font-size:clamp(12px,3.7vw,15px)}#uhr{gap:5px;margin:0 auto}#zeit{font-size:clamp(14px,4.4vw,18px)}}
+#szName,#quote{flex:0 1 auto!important;min-width:0;overflow:hidden;text-overflow:ellipsis}#uhr{flex:none!important}
+@media (max-width:560px) and (orientation:portrait){#tKurz{min-width:44px!important}}
+@media (max-width:345px) and (orientation:portrait){#top{gap:3px;padding:0 4px}#top .flat{padding:4px 6px}#tKurz{min-width:36px!important}#wetter{display:none!important}}
+@media (max-width:1180px){#quote{display:none}}

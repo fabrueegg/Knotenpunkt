@@ -67,7 +67,10 @@ const Welt2 = {
     if (!this.nahStrasse(x, y) || this.strasseNeben(x, y) > .6) return false; const i = Math.floor(x / 20), j = Math.floor(y / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.sP.get((i + a) + ',' + (j + b)) || []) if (q[3]?.bb?.some(k => k.q.some(q => Math.hypot(q.x - x, q.y - y) < (k.s1 - k.s0) / 2 + 3))) return false; return true;
   },
   strassenBau(N, add, put) {
-    const S = this.str; if (S.max === undefined) S.max = MOBIL ? 55 : 130; S.neu(N); const F = [new Geo(), new Geo(), new Geo(), new Geo()], rand = new Geo(), deckel = new Geo(), zelle = this.sZ = new Set(), pz = this.sP = new Map();
+    const S = this.str; if (S.max === undefined) S.max = MOBIL ? 55 : 130; S.neu(N); this.abschnitt('strassen', N, [], [], put, put => this.strassenNetz(N, add, put)); if (S.ue.length !== this.sch.length / 2) console.warn('Bahnübergänge', S.ue.length, this.sch.length);
+  },
+  strassenNetz(N, add, put) {
+    const S = this.str, F = [new Geo(), new Geo(), new Geo(), new Geo()], rand = new Geo(), deckel = new Geo(), zelle = this.sZ = new Set(), pz = this.sP = new Map();
     this.mStr ||= [0, 1, 2, 3].map(a => { const m = this.breit(new THREE.MeshLambertMaterial({ map: texStrasse(a), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }), this.uS, '1.1'); return a === 2 ? m : this.asphalt(m); }); this.mRand ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     for (const w of S.wege) {
       const g = F[w.haupt ? 3 : w.art], b = w.b, P = this.zuschnitt(w); w.P.forEach((p, i) => { const k = Math.floor(p.x / 20) + ',' + Math.floor(p.y / 20); (pz.get(k) || pz.set(k, []).get(k)).push([p.x, p.y, b, w, i]); }); let re = [], l = [], r = [], gl = [], wa = []; const grabenZu = () => { if (wa.length > 1) this.unterfuehrung(N, wa, b, rand, deckel); wa = []; }; const fertig = () => { g.streifen(re); rand.streifen(l); rand.streifen(r); re = []; l = []; r = []; }, gFertig = () => { this.strassenBruecke(gl, b, rand, N); gl = []; };

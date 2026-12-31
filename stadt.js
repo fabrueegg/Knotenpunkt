@@ -39,7 +39,7 @@ const Stadt = {
   },
   orte(N, put, box, add) {
     this.geruest(); const O = new THREE.Object3D(), dach = [], haus = [], turm = [], blk = [[], [], [], []], klein = [], laub = []; this.stadtB = blk; this.stadtL = laub; this.klein = klein; const gauben = this.gauben = [], strauch = this.strauch = [];
-    this.perronBau(N, put); this.dorfBau(N, put, haus, dach, turm);
+    this.perronBau(N, put); this.abschnitt('dorf', N, [this.bZ], [haus, dach, turm, ...blk], put, put => this.dorfBau(N, put, haus, dach, turm));
     for (const s of N.stations.values()) if (N.H(s.x, s.y) - s.z <= 6) this.empfang(N, s, N.vorplatz(s), N.halteVon(s.id).length, N.lage(s.id), { put, haus, dach, klein, treppe: true, auto: (...q) => this.parkiert(...q) });
     const inst = (g, m, L, col) => { if (!L.length) return null; const I = new THREE.InstancedMesh(g, m, L.length), C = new THREE.Color(); L.forEach((b, i) => { O.position.set(b[0], b[1], b[2]); O.rotation.set(0, -b[3], 0); O.scale.set(b[4], b[5], b[6]); O.updateMatrix(); I.setMatrixAt(i, O.matrix); if (col) I.setColorAt(i, C.set(b[7])); }); I.castShadow = I.receiveShadow = true; I.userData.fest = 1; return add(I); };
     if (!this.gD) { const pg = this.gD = new THREE.BufferGeometry(), A = [-.5, 0, -.5], B = [.5, 0, -.5], C = [.5, 0, .5], D = [-.5, 0, .5], e = [-.5, 1, 0], f = [.5, 1, 0]; pg.setAttribute('position', new THREE.Float32BufferAttribute([A, e, f, A, f, B, D, C, f, D, f, e, A, D, e, B, f, C].flat(), 3)); pg.computeVertexNormals(); this.gT = new THREE.ConeGeometry(.75, 1, 4).rotateY(Math.PI / 4).translate(0, .5, 0); }

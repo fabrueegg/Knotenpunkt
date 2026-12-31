@@ -20,10 +20,28 @@ const Kacheln = {
     const M = m.instanceMatrix.array, C = m.instanceColor?.array, Z = new Map(); for (let i = 0; i < m.count; i++) { const k = Math.floor(M[i * 16 + 12] / K) * 4096 + Math.floor(M[i * 16 + 14] / K); (Z.get(k) || Z.set(k, []).get(k)).push(i); }
     return [...Z.values()].map(L => { const A = new Float32Array(L.length * 16), B = C && new Float32Array(L.length * 3); L.forEach((i, j) => { for (let c = 0; c < 16; c++) A[j * 16 + c] = M[i * 16 + c]; if (B) for (let c = 0; c < 3; c++) B[j * 3 + c] = C[i * 3 + c]; }); return [new THREE.InstancedBufferAttribute(A, 16), B && new THREE.InstancedBufferAttribute(B, 3), L.length]; });
   },
+  /* ---------- Abschnitte aufbewahren: Strassen, Dörfer und Natur nur neu bauen, wenn sich dort etwas geändert hat ----------
+     Beim Bauen wird mitgeschrieben, welche Gleiszellen abgefragt und welche Listen gefüllt wurden. Geben alle Zellen noch dieselbe Antwort, gilt das alte Ergebnis. */
+  landStand(N) { const g = N.gel.g, a = new Int32Array(g.buffer, g.byteOffset, g.length); let h = 7; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + a[i]) | 0; return this.landH = h + '|' + JSON.stringify([...N.stations.values()].map(s => [s.id, s.x, s.y, s.z, s.a, s.len, s.typ, s.name, s.ks, s.zf, N.vorplatz(s)])); },
+  abschnitt(name, N, refs, listen, put, fn) {
+    const A = this.abC ||= {}, c = A[name], stand = this.str.v + '|' + this.landH, kopie = v => Array.isArray(v) ? v.slice() : v && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, Array.isArray(q) ? q.slice() : q])) : v;
+    if (c && c.stand === stand && refs.length === c.refs.length && refs.every((r, i) => r === c.refs[i]) && [...c.gl].every(([k, r]) => this.gleisZelle(k) === r) && [...c.gz].every(([k, r]) => this.gleisSiegel(k) === r)) {
+      for (const o of c.netze) this.netzG.add(o); for (const [k, v] of c.neu) this[k] = kopie(v); for (const [k, L] of c.dazu) this[k].push(...L); c.box.forEach(q => put(...q)); c.listen.forEach((L, i) => { for (const q of L) Array.prototype.push.call(listen[i], q); }); return true;
+    }
+    if (c) this.abWeg(c); const vor = new Map(Object.keys(this).map(k => [k, [this[k], Array.isArray(this[k]) ? this[k].length : 0]])), n0 = new Set(this.netzG.children), l0 = listen.map(L => L.length), box = [], alt = this.frageLog, log = this.frageLog = { gl: new Map(), gz: new Map() };
+    fn((...q) => { box.push(q); put(...q); }); this.frageLog = alt; const neu = [], dazu = []; for (const k of Object.keys(this)) { if (k === 'frageLog' || k === 'abC') continue; const v = this[k], w = vor.get(k); if (!w || w[0] !== v) neu.push([k, kopie(v)]); else if (Array.isArray(v) && v.length > w[1]) dazu.push([k, v.slice(w[1])]); }
+    const netze = this.netzG.children.filter(o => !n0.has(o)); for (const o of netze) o.userData.ab = name; A[name] = { stand, refs, gl: log.gl, gz: log.gz, netze, neu, dazu, box, listen: listen.map((L, i) => L.slice(l0[i])) }; return false;
+  },
+  abWeg(c) { for (const o of c.netze) { this.netzG.remove(o); this.teilenWeg(o); if (!o.userData.fest) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); } },
+  gleisFrage(zelle, K) { // Abfragen ans Gleisnetz, auf Wunsch mitgeschrieben
+    this.zelleN = zelle; this.siegel = new Map(); this.gleisZelle = k => zelle.has(k); this.nahGleis = (x, y) => { const k = Math.round(x / K) + ',' + Math.round(y / K), r = zelle.has(k); this.frageLog?.gl.set(k, r); return r; };
+    const G = this.glRoh; this.gleisSiegel = k => { let h = this.siegel.get(k); if (h === undefined) { h = 0; for (const p of G.get(k) || []) h = (Math.imul(h, 31) + (p.x * 50 | 0) * 7 + (p.y * 50 | 0) * 13 + (p.z * 50 | 0)) | 0; this.siegel.set(k, h); } return h; }; this.glZ = { get: k => { this.frageLog?.gz.set(k, this.gleisSiegel(k)); return G.get(k); }, has: k => { this.frageLog?.gz.set(k, this.gleisSiegel(k)); return G.has(k); } };
+  },
   teilenWeg(o) { for (const c of o.userData.teile || []) { if (c.isInstancedMesh) c.dispose(); else c.geometry.dispose(); } o.userData.teile = null; },
   teilen() { // nach jedem Neubau des Netzes
     const T = this.teile = [], je = new Map(), leer = this.gLeer ||= new THREE.BufferGeometry(); this.warm = [];
     for (const o of [...this.netzG.children]) {
+      if (o.userData.teile) { T.push(...o.userData.teile); continue; }
       if (!o.geometry?.attributes?.position || o.frustumCulled || o === this.arme || o === this.blink || o === this.segel || o === this.schiff || Array.isArray(o.material)) continue;
       const g = o.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3, halter = L => { for (const c of L) { c.castShadow = o.castShadow; c.receiveShadow = o.receiveShadow; c.renderOrder = o.renderOrder; c.matrixAutoUpdate = false; o.add(c); T.push(c); this.warm.push(c); } o.userData.teile = L; o.layers.mask = 0; };
       if (o.isLineSegments) {
@@ -36,7 +54,7 @@ const Kacheln = {
       } else if (o.isMesh) {
         if (!g.attributes.position.count) continue; let G = je.get(g); if (G === undefined) je.set(g, G = tri > 1200 ? this.teilGeo(g, TEIL.G) : null);
         if (!G) { if (!g.boundingSphere) { g.computeBoundingSphere(); g.boundingSphere.radius += TEIL.rand; } o.frustumCulled = true; continue; }
-        halter(G.map(h => { const c = new THREE.Mesh(h, o.material); c.userData = { S: h.boundingSphere, gr: o === this.schienen ? 1.5 : 0 }; return c; })); g.dispose(); o.geometry = leer;
+        halter(G.map(h => { const c = new THREE.Mesh(h, o.material); c.userData = { S: h.boundingSphere, gr: o.material === this.mSch ? 1.5 : 0 }; return c; })); g.dispose(); o.geometry = leer;
       }
     }
     this.S.matrixAutoUpdate = false; for (const G of [this.netzG, this.landG, this.sigG]) { G.matrixWorldAutoUpdate = false; G.updateMatrixWorld(true); } // Festes nicht in jedem Bild neu berechnen
