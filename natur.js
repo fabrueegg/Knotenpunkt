@@ -26,19 +26,22 @@ const Natur = {
     if (!this.uN) this.himmelBau();
     if (this.mBoden) return this.mBoden; this.uT = { value: 0 }; this.fTex.korn.value.anisotropy = MOBIL ? 1 : 2; this.fTex.felder.value.anisotropy = MOBIL ? 4 : 8; const m = this.mBoden = new THREE.MeshLambertMaterial({ vertexColors: true });
     m.onBeforeCompile = s => {
-      s.uniforms.tF = this.fTex.felder; s.uniforms.tK = this.fTex.korn; s.uniforms.tG = this.fTex.gras; s.uniforms.tR = this.fTex.fels; s.uniforms.uT = this.uT; s.uniforms.uSee = this.uSee ||= { value: new THREE.Vector4(0, 0, .001, .001) }; s.uniforms.uSn = this.uSn; s.uniforms.uNass = this.uNass;
+      s.uniforms.tF = this.fTex.felder; s.uniforms.tK = this.fTex.korn; s.uniforms.tG = this.fTex.gras; s.uniforms.tR = this.fTex.fels; s.uniforms.uT = this.uT; Object.assign(s.uniforms, this.flurUni()); s.uniforms.uSee = this.uSee ||= { value: new THREE.Vector4(0, 0, .001, .001) }; s.uniforms.uSn = this.uSn; s.uniforms.uNass = this.uNass;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aN;varying vec4 vN4;varying vec3 vP3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvN4=aN;vP3=position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tF;uniform sampler2D tK;uniform sampler2D tG;uniform sampler2D tR;uniform float uT;uniform vec4 uSee;uniform float uSn;uniform float uNass;varying vec4 vN4;varying vec3 vP3;').replace('#include <color_fragment>', `#include <color_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tF;uniform sampler2D tK;uniform sampler2D tG;uniform sampler2D tR;uniform highp sampler2D tI;uniform highp sampler2D tS;uniform vec4 uF;uniform float uT;uniform vec4 uSee;uniform float uSn;uniform float uNass;varying vec4 vN4;varying vec3 vP3;').replace('#include <color_fragment>', `#include <color_fragment>
         vec2 vP=vP3.xz,p2=mat2(.94,.34,-.34,.94)*vP;
         float k1=texture2D(tK,vP/23.).r,k2=texture2D(tK,p2/310.).r,k3=texture2D(tK,vP/2900.).r,k5=texture2D(tK,p2/67.).r;
         float nah=1.-smoothstep(120.,800.,vFogDepth),mit=1.-smoothstep(900.,4200.,vFogDepth),k0=texture2D(tG,p2/4.6).r,k4=${MOBIL ? 'k0' : 'texture2D(tG,vP/11.).r'};
         vec2 w=vec2(sin(vP.y/1130.+1.1*sin(vP.x/1700.)),sin(vP.x/1270.+sin(vP.y/1900.)))*70.+vec2(sin(vP.y/236.+1.7*sin(vP.x/610.)),sin(vP.x/262.+1.7*sin(vP.y/540.)))*27.; // gleich wie Flur.nach
-        float feld=smoothstep(.1,.16,vN4.x+(k2-.5)*.1);vec3 fl3=texture2D(tF,(p2+w)/2300.).rgb;float ak=smoothstep(.9,1.05,fl3.r/fl3.g)*(1.-smoothstep(.5,.62,fl3.b/fl3.r))*max(1.-smoothstep(.34,.4,vN4.x),smoothstep(.02,.06,vN4.w));
-        fl3=mix(fl3,vec3(.62,1.,.3)*(.11+.5*dot(fl3,vec3(.3,.6,.1))),ak); // am Hang nur Wiesen und Weiden
+        float feld=smoothstep(.1,.16,vN4.x+(k2-.5)*.1);vec2 fq=(p2+w)/2300.;vec3 fl3=texture2D(tF,fq).rgb;
+        vec2 fj=fq+(vec2(k0,k1)-.5)*nah*.0011,fk=floor(fj)-uF.xy;float zs=0.; // zs: 0 Feld, 1 Wiese am Dorf, 2 Garten, immer ganze Parzellen
+        if(fk.x>=0.&&fk.y>=0.&&fk.x<uF.z&&fk.y<uF.w){vec2 id=texelFetch(tI,ivec2(fract(fj)*2048.),0).rg*255.;zs=floor(texelFetch(tS,ivec2(id.x+id.y*256.+.5,fk.y*uF.z+fk.x+.5),0).r*255.+.5);}
+        float ak=smoothstep(.9,1.05,fl3.r/fl3.g)*(1.-smoothstep(.5,.62,fl3.b/fl3.r))*max(1.-smoothstep(.34,.4,vN4.x),step(.5,zs));
+        float gart=step(1.5,vN4.w),wN=mix(vN4.w,.3,gart);zs=max(zs,gart*2.);
+        fl3=mix(fl3,vec3(.62,1.,.3)*(.11+.5*dot(fl3,vec3(.3,.6,.1))),ak);fl3=mix(fl3,${gl3('#7c9f4c')}*mix(1.,.3+.35*vN4.w,gart),zs>1.5?1.:max(zs>.5?.4:0.,smoothstep(.45,.6,fl3.b/fl3.r)*max(step(.5,zs),smoothstep(.01,.04,wN)))); // am Hang nur Wiesen und Weiden
         diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(1.08,1.02,.86),smoothstep(.45,.62,k2)),fl3,feld*.94);
-        float ort=vN4.w+(k5-.5)*.2+(k2-.5)*.3;
-        diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#7c9f4c')},smoothstep(.24,.32,ort));
-        diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#a5a294')},smoothstep(.66,.92,ort)*.7);
+        float ort=wN+(k5-.5)*.2+(k2-.5)*.3;
+        diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#a5a294')},smoothstep(.66,.92,ort)*.7*step(.5,zs));
         float wald=smoothstep(.46,.58,vN4.z+(k2-.5)*.3+(k5-.5)*.3)*(1.-smoothstep(.02,.2,vN4.w));
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#3f5f2e')},mix(${gl3('#54683a')},${gl3('#6f6846')},nah*.6),smoothstep(.42,.62,k5+(k1-.5)*.5)),wald);
         float st=vN4.y+(k2-.5)*.75+(k5-.5)*.5+(k1-.5)*.25,fels=smoothstep(.52,.74,st+max(0.,(vP3.y-560.)/520.));
@@ -48,7 +51,7 @@ const Natur = {
         diffuseColor.rgb=mix(diffuseColor.rgb,stein,fels);
         float schutt=smoothstep(.36,.5,st)*(1.-fels)*smoothstep(330.,520.,vP3.y);
         diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#a19a86')},schutt*.6);
-        float blu=sin(vP.x/97.+1.3*sin(vP.y/141.))*sin(vP.y/83.+1.1*sin(vP.x/119.));blu=smoothstep(.4,.62,blu)*(1.-wald)*(1.-fels)*(1.-smoothstep(.05,.2,ort))*(1.-smoothstep(330.,480.,vP3.y))*step(0.,vP3.y);
+        float blu=sin(vP.x/97.+1.3*sin(vP.y/141.))*sin(vP.y/83.+1.1*sin(vP.x/119.));blu=smoothstep(.4,.62,blu)*(1.-wald)*(1.-fels)*(1.-step(.5,zs))*(1.-smoothstep(330.,480.,vP3.y))*step(0.,vP3.y);
         if(blu>.01){vec3 bf=k1>.52?${gl3('#e2c93f')}:k5>.5?${gl3('#e9e3da')}:${gl3('#c98fc6')};diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#9db35c')},bf,mix(.24,smoothstep(.5,.62,k0)*.75,mit)),blu*mix(.5,.05,smoothstep(120.,520.,vFogDepth)));}
         if(vP3.y<1.2&&length((vP-uSee.xy)/uSee.zw)<1.4){float strand=smoothstep(.25,-.28,vP3.y+(k5-.5)*1.6+(k2-.5)*1.3)*(1.-smoothstep(1.13,1.21,length((vP-uSee.xy)/uSee.zw)+(k5-.5)*.08)),nassS=smoothstep(-.75,-1.,vP3.y);diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#d9cba0')},${gl3('#a89a76')},nassS)*(.86+k1*.3),strand);}
         float schnee=smoothstep(1060.,1210.,vP3.y+(k2-.5)*330.+(k5-.5)*160.-vN4.y*130.);schnee=max(schnee,smoothstep(.18,.62,uSn*1.15+(k5-.5)*.5+(k1-.5)*.35-.05-fels*.45-wald*.2)*step(.01,uSn)*.93);
@@ -102,6 +105,29 @@ const Natur = {
         vec2 a=texture2D(tW,vQ/38.+uT*vec2(.012,.007)).xy+texture2D(tW,vQ.yx/91.-uT*vec2(.006,.009)).xy-1.004;normal=normalize(normal+(viewMatrix*vec4(a.x,0.,a.y,0.)).xyz*.5*(1.-smoothstep(500.,5000.,vFogDepth)));
         float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#b9d3df')},fr*.8);`); }; return m;
   },
+  flurUni() { // Nummer der Parzelle je Bildpunkt des Plans und Zustand je Parzelle und Kachel
+    if (this.uFl) return this.uFl; const n = FLUR.px, D = new Uint8Array(n * n * 2), F = Flur.plan().felder, I = this.flId = new Uint16Array(n * n);
+    F.forEach(({ P }, f) => { let y0 = n, y1 = 0; for (const p of P) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } for (let y = Math.max(0, Math.ceil(y0 - .5)); y < n && y + .5 <= y1 + .01; y++) { let a = n, b = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length], t = (y + .5 - p[1]) / (q[1] - p[1]); if (!(t >= 0 && t <= 1)) return; const x = p[0] + (q[0] - p[0]) * t; a = Math.min(a, x); b = Math.max(b, x); }); for (let x = Math.max(0, Math.round(a)); x < Math.min(n, Math.round(b)); x++) I[(n - 1 - y) * n + x] = f; } });
+    for (let i = 0; i < I.length; i++) { D[2 * i] = I[i] & 255; D[2 * i + 1] = I[i] >> 8; } const t = new THREE.DataTexture(D, n, n, THREE.RGFormat); t.needsUpdate = true;
+    return this.uFl = { tI: { value: t }, tS: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RedFormat) }, uF: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  },
+  flurStand(N) { // welche Parzellen zum Dorf gehören: ganz oder gar nicht, nie ein halbes Feld
+    const U = this.flurUni(), F = Flur.plan().felder, R = N.gel.R, n = FLUR.px, k = n / FLUR.m, K = [...Flur.kacheln(R)], i0 = K[0][0], j0 = K[0][1], ni = K.at(-1)[0] - i0 + 1, nj = K.at(-1)[1] - j0 + 1, A = new Float32Array(F.length * ni * nj), E = new Uint8Array(F.length * ni * nj), Z = new Uint8Array(A.length);
+    const auf = (x, y, m, e) => { const [u, v] = Flur.nach(x, y), a = u / FLUR.m, b = v / FLUR.m, i = Math.floor(a), j = Math.floor(b); if (i < i0 || j < j0 || i >= i0 + ni || j >= j0 + nj) return; const q = ((j - j0) * ni + i - i0) * F.length + this.flId[Math.min(n - 1, (b - j) * n | 0) * n + Math.min(n - 1, (a - i) * n | 0)]; A[q] += m; if (e) E[q] = 1; };
+    for (const o of this.bauL || []) { const c = Math.cos(o.a), s = Math.sin(o.a), l = o.l / 2 + 2, b = o.b / 2 + 2, q = (o.l + 16) * (o.b + 16) / 5; for (const [u, v] of [[0, 0], [-l, -b], [l, -b], [l, b], [-l, b]]) auf(o.x + c * u - s * v, o.y + s * u + c * v, q); }
+    for (const w of this.str.wege) if (w.ort) for (let i = 2; i < w.P.length - 2; i += 2) auf(w.P[i].x, w.P[i].y, 340); else if (w.hof) { const p = w.P.at(-1), q = w.P.at(-2), l = Math.hypot(p.x - q.x, p.y - q.y) || 1; auf(p.x + (p.x - q.x) / l * 17, p.y + (p.y - q.y) / l * 17, 0, 1); }
+    for (const s of N.stations.values()) { const c = Math.cos(s.a), q = Math.sin(s.a); for (let u = -s.len / 2; u <= s.len / 2; u += 20) for (const v of [-40, -20, 0, 20, 40]) auf(s.x + c * u - q * v, s.y + q * u + c * v, 400); }
+    { const a = this.aN.array, q = this.aNq, W = this.aNx; for (let j = 0; j < R.ny; j++) for (let i = 0; i < R.nx; i++) { const m = ((j + q) * W + i + q) * 4; if (a[m + 3] > .02 && a[m + 2] > .25) auf(R.x0 + i * R.d, R.y0 + j * R.d, 0, 1); } } // gerodeter Waldrand am Dorf
+    for (let i = 0; i < A.length; i++) if (A[i] || E[i]) { const q = A[i] * k * k / F[i % F.length].A; Z[i] = q > .42 ? 2 : q > .2 || E[i] ? 1 : 0; }
+    const t = U.tS.value; if (t.image.data.length === Z.length && t.image.width === F.length) { if (Z.every((z, i) => z === t.image.data[i])) return; t.image.data.set(Z); t.needsUpdate = true; } else { t.dispose(); const q = U.tS.value = new THREE.DataTexture(Z, F.length, ni * nj, THREE.RedFormat); q.unpackAlignment = 1; q.needsUpdate = true; } U.uF.value.set(i0, j0, ni, nj);
+  },
+  gartenBau(N, L, zu) { // Parzelle um jedes Haus, mit geraden Kanten in Feld und Wiese gelegt
+    const g = new Hang(); for (const o of L) { if (o.l * o.b < 45) continue; const c = Math.cos(o.a), s = Math.sin(o.a), l = o.l / 2 + 7, b = o.b / 2 + 8.5, t = Flur.wuerfel(o.x, o.y), at = (u, v) => [o.x + c * u * l - s * v * b, o.y + s * u * l + c * v * b]; if ([[-1, -1], [1, -1], [1, 1], [-1, 1]].some(q => zu(...at(...q)))) continue;
+      const h = (u, v) => N.H(...at(u, v)), eck = [h(-1, -1), h(1, -1), h(1, 1), h(-1, 1)], mitte = (a, b) => (eck[a] + eck[b]) / 2, krumm = Math.max(Math.abs(h(0, 0) - mitte(0, 2)), Math.abs(h(0, 0) - mitte(1, 3)), Math.abs(h(0, -1) - mitte(0, 1)), Math.abs(h(1, 0) - mitte(1, 2)), Math.abs(h(0, 1) - mitte(2, 3)), Math.abs(h(-1, 0) - mitte(3, 0))); // so fein unterteilt, wie der Boden gewellt ist
+      const nu = krumm < .07 ? 1 : Math.ceil(l / (krumm < .3 ? 10 : 6)), nv = krumm < .07 ? 1 : Math.ceil(b / (krumm < .3 ? 10 : 6)), re = []; for (let j = 0; j <= nv; j++) re.push(Array.from({ length: nu + 1 }, (_, i) => { const [x, y] = at(i / nu * 2 - 1, j / nv * 2 - 1); const n = g.pkt(x, N.H(x, y) + .05, y); g.a.splice(-4, 4, 1, 0, 0, 2 + t * .5); return n; })); g.streifen(re); }
+    if (!g.p.length) return; if (!this.mGart) { const a = this.bodenStoff(), m = this.mGart = a.clone(); m.onBeforeCompile = a.onBeforeCompile; m.customProgramCacheKey = a.customProgramCacheKey; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -1; m.depthWrite = false; }
+    const m = new THREE.Mesh(g.bau(), this.mGart); m.renderOrder = -9.5; m.receiveShadow = true; this.netzG.add(m);
+  },
   ortBoden(N) { // Gärten und Plätze unter den Siedlungen
     const A = this.aN, a = A.array, R = N.gel.R; for (let i = 3; i < a.length; i += 4) a[i] = 0;
     const fleck = (x, y, r, w) => { for (let j = Math.max(0, Math.ceil((y - r - R.y0) / R.d)); j < Math.min(R.ny, (y + r - R.y0) / R.d); j++) for (let i = Math.max(0, Math.ceil((x - r - R.x0) / R.d)); i < Math.min(R.nx, (x + r - R.x0) / R.d); i++) { const d = Math.hypot(R.x0 + i * R.d - x, R.y0 + j * R.d - y), n = ((j + this.aNq) * this.aNx + i + this.aNq) * 4 + 3; a[n] = Math.max(a[n], w(d)); } };
@@ -143,7 +169,7 @@ const Natur = {
     yield* this.naturBau(N, zu); yield; this.baumSetzen(N, zu); this.wieseK = null;
   },
   *naturBau(N, zu) {
-    if (this.fleckAlles || this.fleck.size || this.obA !== this.aN) { this.obA = this.aN; this.ortBoden(N); } this.rebM = []; const O = new THREE.Object3D(), C = new THREE.Color(); yield* this.bachBau(N);
+    if (this.fleckAlles || this.fleck.size || this.obA !== this.aN) { this.obA = this.aN; this.ortBoden(N); this.flurStand(N); } this.rebM = []; const O = new THREE.Object3D(), C = new THREE.Color(); yield* this.bachBau(N);
     const inst = (g, m, L, f) => { const I = new THREE.InstancedMesh(g, m, Math.max(1, L.length)); L.forEach((b, i) => { f(b); O.updateMatrix(); I.setMatrixAt(i, O.matrix); I.setColorAt(i, C); }); I.count = L.length; I.castShadow = true; I.userData.fest = 1; I.frustumCulled = false; this.netzG.add(I); this.nahG.push(I); };
     const frei = L => (L || []).filter(b => !zu(b[0], b[1]) && !this.nahBach(b[0], b[1]));
     this.gKuh ||= (() => { const g = new Geo(), q = Welt.quader; q(g, 0, 1.05, 0, 1.75, .72, .62, '#fff'); q(g, .1, .98, .02, .5, .6, .66, '#e8ddcc'); q(g, 1.12, 1.32, 0, .55, .36, .34, '#fff'); q(g, 1.42, 1.24, 0, .16, .22, .28, '#d9b7a4'); for (const x of [-.68, .68]) for (const z of [-.2, .2]) q(g, x, .36, z, .15, .74, .15, '#cfc2b0'); q(g, -.92, 1, 0, .07, .7, .07, '#cfc2b0'); return g.bau(); })();

@@ -33,7 +33,7 @@ Object.assign(Welt.prototype, {
   },
   /* Schnee auf allem, was nach oben schaut, Nässe, leuchtende Lampen und Fenster: einmal je Material */
   stoffe() {
-    this.koernen(this.mRand, .5); this.koernen(this.mBau, .5); this.koernen(this.mBox, .35); const fenster = new Set([...(this.mHs || []), ...(this.mBl4 || []), this.mHaus]), nicht = new Set([this.mBoden, this.mSee, this.mNah]);
+    this.koernen(this.mRand, .5); this.koernen(this.mBau, .5); this.koernen(this.mBox, .35); const fenster = new Set([...(this.mHs || []), ...(this.mBl4 || []), this.mHaus]), nicht = new Set([this.mBoden, this.mGart, this.mSee, this.mNah]);
     const eins = m => {
       if (!m || m.userData.wetter || nicht.has(m) || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return; m.userData.wetter = 1; const alt = m.onBeforeCompile, key = m.customProgramCacheKey.call(m), F = fenster.has(m), viel = m === this.mSch || m === this.mStr?.[0] ? .3 : 1;
       m.onBeforeCompile = (s, r) => { alt.call(m, s, r); s.uniforms.uN = this.uN; s.uniforms.uSn = this.uSn; s.uniforms.uNass = this.uNass; if (F) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHs;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvHs=fract(dot(floor(instanceMatrix[3].xz),vec2(.137,.311)));\n#else\nvHs=0.;\n#endif'); }

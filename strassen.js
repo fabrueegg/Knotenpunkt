@@ -87,7 +87,7 @@ class Strassen {
     const E = this.entwirren(V), krumm = runde < 2 ? E.filter(e => e.weg > 40 && A.get(e.w.key)?.Q && A.get(e.w.key).f !== 2 && !this.neuGelegt?.has(e.w.key) && !A.get(e.w.key).k) : []; if (krumm.length) { this.neuGelegt = new Set([...(this.neuGelegt || []), ...krumm.map(e => e.w.key)]); for (const e of krumm) A.delete(e.w.key); return yield* this.anlegen(N, runde + 1); }
     for (const e of E) { const i = V.indexOf(e.w); if (e.P) V[i] = { ...e.w, P: e.P }; else V.splice(i, 1); }
     if ([...A.values()].some(w => w.f === 1)) this.verbinden(N, V, A); for (const w of A.values()) if (w.Q && w.f === 1) w.f = 2; this.ecken(V); // geprüft: bleibt ab jetzt liegen
-    const F = N.gel.p ? N.gel.strassennetz(N, V, (x, y) => { const k = this.kost[this.zelle(x, y)]; return k === 14 ? 1 : k; }).filter(w => !X.has(w.key)) : []; // Strässchen, Höfe und Rebwege aus dem Flurplan
+    const F = N.gel.p ? N.gel.strassennetz(N, V, (x, y) => { const k = this.kost[this.zelle(x, y)]; return k === 14 ? 1 : k; }, (x, y) => this.kost[this.zelle(x, y)] >= 14).filter(w => !X.has(w.key)) : []; // Strässchen, Höfe und Rebwege aus dem Flurplan
     return [...V, ...F];
   }
 
