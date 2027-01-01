@@ -2,7 +2,7 @@
 /* Knotenpunkt – Leistungstest: feste Kamerafahrt durch die fertige Sandbox, misst Bildzeiten, Rechenzeit und Bauzeiten.
    Alles bleibt auf dem Gerät, das Ergebnis gibt man selbst als Text oder Bildschirmfoto weiter. */
 const Messlauf = {
-  VERSION: 'Prototyp 35', an: false,
+  VERSION: 'Prototyp 36', an: false,
   /* n: Name, d: Dauer in s, f: Kamera (t von 0 bis 1), pr: Anteil der vollen Schärfe, 'auto' = Regelung wie im Spiel */
   szenen() {
     const S = (k, x, y, d, yaw, p) => Object.assign(k, { x, y, d, yaw, p, f: null }), tag = g => { g.ed = { h: 11, art: 'klar', kraft: 1, temp: 15, liegt: 0, andrang: 1 }; }, nacht = g => { g.ed = { h: 22, art: 'regen', kraft: 1, temp: 8, liegt: 0, andrang: 1 }; };

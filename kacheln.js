@@ -41,7 +41,7 @@ const Kacheln = {
   fleckGleis(zelle, name) { this.fleckMenge(name, new Map([...zelle].map(k => [k, 1])), k => this.fleckAuf(zi(k) * 14, zj(k) * 14)); },
   wegSiegel(w) {
     let h = 7; const m = v => { h = (Math.imul(h, 31) + (v * 100 | 0)) | 0; }, t = v => { for (const c of String(v)) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; }; for (const p of w.P) { m(p.x); m(p.y); m(p.z); m((p.weg ? 1 : 0) + (p.br ? 2 : 0) + (p.tief ? 4 : 0) + (p.unter ? 8 : 0) + (p.bb ? 16 : 0)); }
-    m(w.b); t([w.art, w.haupt, w.kern, w.ort, w.hof, w.eigen]); for (const k of w.bb || []) { m(k.s0); m(k.s1); } for (const k of w.L) { t(k.art); m(k.s0); m(k.s1); m(k.ab || 0); for (const q of k.T) { m(q.x); m(q.y); m(q.z); m(q.ra); m(q.w); } } for (const k of w.kr) { m(k.s); m(k.K.x); m(k.K.z); m(k.K.arme.length); } for (const k of w.ka) { t(k ? k.o.key : 0); if (k) { m(k.s); m(k.mitte ? 1 : 0); m(k.o.b); } } for (const s of w.halte) m(s); return h;
+    m(w.b); t([w.art, w.haupt, w.kern, w.ort, w.hof, w.eigen, w.teer]); for (const k of w.bb || []) { m(k.s0); m(k.s1); } for (const k of w.L) { t(k.art); m(k.s0); m(k.s1); m(k.ab || 0); for (const q of k.T) { m(q.x); m(q.y); m(q.z); m(q.ra); m(q.w); } } for (const k of w.kr) { m(k.s); m(k.K.x); m(k.K.z); m(k.K.arme.length); } for (const k of w.ka) { t(k ? k.o.key : 0); if (k) { m(k.s); m(k.mitte ? 1 : 0); m(k.o.b); } } for (const s of w.halte) m(s); return h;
   },
   fleckStrasse() { // Siegel je Strasse, geänderte Linien werden Flecken
     const S = this.str; if (this.flSv !== S.v || this.fleckAlles) { this.flSv = S.v; const alt = this.fleckAlles ? null : this.flW, neu = this.flW = new Map(), GR = this.wegGr = new Map(); for (const w of S.wege) { let k = w.key; while (neu.has(k)) k += '+'; neu.set(k, { w, h: this.wegSiegel(w) }); w.siegel = k + ':' + neu.get(k).h; const m = w.P[w.P.length >> 1], g = Math.floor(m.x / 3000) + ',' + Math.floor(m.y / 3000); w.gr = g; (GR.get(g) || GR.set(g, []).get(g)).push(w); } if (alt) for (const [A, B] of [[neu, alt], [alt, neu]]) for (const [k, q] of A) if (B.get(k)?.h !== q.h) for (const p of q.w.P) this.fleckAuf(p.x, p.y); }
@@ -87,7 +87,7 @@ const Kacheln = {
   },
   /* Kacheln verschiedener Stücke mit gleichem Material zu einem Zeichenaufruf zusammenlegen. Neu gemischt wird nur, was sich geändert hat. */
   buendeln(Q) {
-    const alt = this.bund || new Map(), neu = this.bund = new Map(), G = new Map(), nah = new Set(this.nahG), str = new Set(this.strNah), Z = 3200, W = new Map([[this.mMark, 1.2], [this.mSch, 1.5], [this.mDraht, 4], [this.mLtg, 6]]); if (!this.bundG) this.S.add(this.bundG = new THREE.Group());
+    const alt = this.bund || new Map(), neu = this.bund = new Map(), G = new Map(), nah = new Set(this.nahG), str = new Set(this.strNah), Z = 3200, W = new Map([[this.mMark, 1.2], [this.mSch, 1.5], [this.mTaf, .9], ...(this.namB?.S.map(s => [s.m, 1.3]) || []), [this.mDraht, 4], [this.mLtg, 6]]); if (!this.bundG) this.S.add(this.bundG = new THREE.Group());
     for (const o of Q) for (const c of o.userData.teile || [o]) {
       const g = c.geometry, u = c.userData, S = u.S || g.boundingSphere, gr = u.gr || W.get(o.material) || 0, k = [nah.has(o) ? 'n' : str.has(o) ? 's' : '', c.isInstancedMesh ? 'i' + g.id + (c.instanceColor ? 'f' : '') : (c.isMesh ? 'm' : 'l') + Object.keys(g.attributes), o.material.id, o.castShadow, o.receiveShadow, o.renderOrder, u.teile ? '' : u.ab === 1, u.bis || 0, gr ? Math.ceil(Math.log2(gr)) : '', Math.floor(S.center.x / Z), Math.floor(S.center.z / Z)].join('|');
       (G.get(k) || G.set(k, { L: [], S: [], o, gr: 0 }).get(k)).L.push(c); const E = G.get(k); E.S.push(S); E.gr = Math.max(E.gr, gr);
@@ -131,7 +131,6 @@ const Kacheln = {
     if (this.dreZ) this.dreZ.visible = this.px < 1.8;
     if (neu) for (const c of this.teile || []) { const u = c.userData, S = u.S, m = S.center, d = Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z) - S.radius; c.visible = !(u.kl === 1 && !na || u.kl === 2 && !sn) && !(u.gr && d > 0 && u.gr * (c.isInstancedMesh ? 1 : s) < d * a * .9) && (u.ab ? d >= nah : !u.bis || d < nah); }
     if (this.alles) for (const c of this.teile || []) c.visible = true;
-    if (neu && this.tafG) for (const m of this.tafG.children) m.visible = Math.hypot(m.position.x - p.x, m.position.y - p.y, m.position.z - p.z) < 1200;
     for (const c of this.warmL || []) c.frustumCulled = true; this.warmL = this.warm?.length ? this.warm.splice(0, 3) : null; if (this.warmL) for (const c of this.warmL) { c.frustumCulled = false; c.visible = true; this.teilK = null; } // Vorrat: laufend ein paar Kacheln auf die Grafikkarte legen, damit das Schwenken nicht stockt
     (this.fru ||= new THREE.Frustum()).setFromProjectionMatrix((this.fruM ||= new THREE.Matrix4()).multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse));
     for (const Z of this.wK || []) if (this.alles) { Z.G.visible = true; for (const m of Z.L) m.visible = m.count > 0; } else if (Z.an) Z.G.visible = this.imBild(Z.x, Z.z, Z.y, Z.r); // Wald: ganze Kacheln ausserhalb des Bildes überspringen

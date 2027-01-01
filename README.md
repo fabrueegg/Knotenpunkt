@@ -34,6 +34,8 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 | `welt.js`, `welt2.js`, `natur*.js`, `himmel.js` | 3D-Darstellung und Landschaft |
 | `zuege.js`, `koepfe.js`, `gueterwagen.js`, `fahrzeuge.js`, `lastwagen.js` | Modelle der Züge, Güterwagen und Strassenfahrzeuge |
 | `strassen.js`, `strassenbild.js` | Strassennetz und Darstellung |
+| `flur.js` | Flurplan: Parzellen, Strässchen, Höfe, Hecken, Rebberge |
+| `schilder.js` | Zugzieltafeln, Bahnhofs- und Ortstafeln, Piktogramme, Verkehrszeichen |
 | `app.js`, `sw.js`, `manifest.webmanifest` | Installation als App, Offline-Speicher, Updates |
 | `style.css` | Gestaltung, inklusive Handy hoch und quer |
 
@@ -43,4 +45,4 @@ Reine Skripte ohne Module, die Reihenfolge steht in `index.html`. Alle Dateien a
 
 Ausgenommen sind die beiliegenden Fremdteile mit eigener Lizenz: Three.js (`three.min.js`, MIT) und die Schrift Inter (`inter.woff2`, SIL Open Font License, siehe `inter-LIZENZ.txt`).
 
-Stand: Prototyp 35
+Stand: Prototyp 36

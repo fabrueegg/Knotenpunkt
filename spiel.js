@@ -4,7 +4,7 @@
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cv = $('c'); let W = { k: {}, w: 0, abschnitte() {} }, rollt = false; // Platzhalter, bis das erste Spiel gewählt ist: so ist das Menü sofort da
 function weltStart() { if (!(W instanceof Welt)) W = new Welt(cv); }
-const beiwerk = (dt, tempo) => { W.zuege(g); W.verlad(g, dt, tempo); if (W.lauf) return; W.verkehr(g, dt, tempo); W.menschen(g, dt, tempo); W.drehTakt(g, dt, tempo); }; // während eines Umbaus stehen Autos und Leute kurz still
+const beiwerk = (dt, tempo) => { W.zuege(g); W.verlad(g, dt, tempo); W.anzeigen(g); if (W.lauf) return; W.verkehr(g, dt, tempo); W.menschen(g, dt, tempo); W.drehTakt(g, dt, tempo); }; // während eines Umbaus stehen Autos und Leute kurz still
 function mitLaden(fn, still) { // Ladeanzeige zuerst zeichnen, dann bauen, nach dem ersten Bild wieder weg
   const e = $('laden'); if (!still) e.hidden = false; requestAnimationFrame(() => setTimeout(() => { try { weltStart(); fn(); if (g) W.vorwaermen(g.netz, () => { beiwerk(.016, 1); W.signale(g.netz, g.bilder()); W.weichen(g); W.himmel(g, .016); }); } finally { if (g && !rollt) { rollt = true; requestAnimationFrame(bild); } requestAnimationFrame(() => requestAnimationFrame(() => { e.hidden = true; })); } })); }
 let g, sz = 'demo', tempo = 5, tool = 'wahl', start = null, wahl = null, folgen = false, undo = [], redo = [], tab = 'linien', offen = null, waehlt = false, geschafft = false, menu = true, maus = null, zeigStr = true;
