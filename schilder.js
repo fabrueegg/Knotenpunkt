@@ -39,7 +39,7 @@ Object.assign(Welt.prototype, {
     const k = art + '|' + T.join('|'), M = this.namB ||= { da: new Map(), S: [] }; let p = M.da.get(k); if (p) return p; const [w, h] = art === 'bhf' ? [512, 84] : [204, 125], frei = S => { if (!S) return null; if (S.x + w > 1024) { S.x = 0; S.y += S.h; S.h = 0; } return S.y + h <= 1024 ? S : null; };
     let S = M.S.find(s => s.art === (art === 'bhf') && frei(s)); if (!S) { const c = leinwand(1024, 1024, () => {}), t = tex(c); M.S.push(S = { x: 0, y: 0, h: 0, art: art === 'bhf', c: c.getContext('2d'), t, m: new THREE.MeshLambertMaterial({ map: t, alphaTest: .5 }) }); }
     const x = S.c, F = 'Inter,Arial,sans-serif', txt = (t, b, g, f, max, fett = 600) => { x.fillStyle = f; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${fett} ${g}px ${F}`; const m = x.measureText(t).width; if (m > max) x.font = `${fett} ${Math.max(9, g * max / m | 0)}px ${F}`; x.fillText(t, w / 2, b); }; x.save(); x.translate(S.x, S.y); x.beginPath(); x.rect(0, 0, w, h); x.clip();
-    if (art === 'bhf') { x.fillStyle = '#1f2f8c'; x.fillRect(0, 0, w, h); txt(T[0], h / 2 + 3, 62, '#fff', 470, 700); } else { const f = '#fff', R = (r, e, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(r, r, w - 2 * r, h - 2 * r, e); x.fill(); }; R(1, 13, art === 'rueck' ? '#a9afb3' : '#c9ced1'); if (art !== 'rueck') { R(5, 10, '#1478d4'); R(8, 8, '#fff'); R(10.5, 6, '#1478d4'); } if (art === 'ende') { txt(T[0], 27, 25, f, 168); x.fillStyle = f; x.fillRect(11, 43, w - 22, 6); txt(T[1] || '', T[2] ? 71 : 84, 32, f, 168); if (T[2]) txt(T[2], 101, 20, f, 168); } else if (art === 'blau') txt(T[0], h / 2 + 2, 38, f, 168, 500); }
+    if (art === 'bhf') { x.fillStyle = '#1f2f8c'; x.fillRect(0, 0, w, h); txt(T[0], h / 2 + 3, 62, '#fff', 470, 700); } else { const f = '#fff', R = (r, e, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(r, r, w - 2 * r, h - 2 * r, e); x.fill(); }; R(1, 13, art === 'rueck' ? '#a9afb3' : '#c9ced1'); if (art === 'weiss') { R(3, 11, '#15171a'); R(7, 8, '#f7f7f4'); txt(T[0], h / 2 + 2, 42, '#15171a', 174); } else if (art !== 'rueck') { R(5, 10, '#1478d4'); R(8, 8, '#fff'); R(10.5, 6, '#1478d4'); } if (art === 'ende') { txt(T[0], 27, 25, f, 168); x.fillStyle = f; x.fillRect(11, 43, w - 22, 6); txt(T[1] || '', T[2] ? 71 : 84, 32, f, 168); if (T[2]) txt(T[2], 101, 20, f, 168); } else if (art === 'blau') txt(T[0], h / 2 + 2, 38, f, 168, 500); }
     x.restore(); S.t.needsUpdate = true; p = { m: S.m, uv: [(S.x + 1) / 1024, 1 - (S.y + h - 1) / 1024, (S.x + w - 1) / 1024, 1 - (S.y + 1) / 1024] }; S.x += w + (art === 'bhf' ? 0 : 0); S.h = Math.max(S.h, h); M.da.set(k, p); return p;
   },
   /* ---------- Bahnhof ---------- */
@@ -101,9 +101,10 @@ Object.assign(Welt.prototype, {
     this.strNah.push(...S.fertig(add));
   },
   ortName(N, o) { return o.name || N.stations.get(o.k)?.name || WEILER[o.k % 10]; },
-  ortstafel(S, p, name, ende, nah) { // Name blau, darüber «Generell 50», ein Pfosten in der Mitte; p.n: Richtung, aus der man kommt
+  ortstafel(S, p, name, ende, nah) { // Hauptstrasse: blau, darüber «Generell 50»; Nebenstrasse (ende fehlt): weiss. p.n: Richtung, aus der man kommt
+    if (!ende) { const w = 1.4, h = .86, z = p.z + 1.45 + h / 2; nah(p.x, p.y).stab([p.x, p.h - .2, p.y], [p.x, z + h / 2 - .04, p.y], .06, '#a9afb3'); S.name('weiss', [name], p.x, z, p.y, p.n, w, h, .12); S.name('rueck', [], p.x, z, p.y, p.n + Math.PI, w, h, .12); return; }
     const c = Math.cos(p.n), s = Math.sin(p.n), w = 1.6, h = .98, z = p.z + 1.55 + h / 2, o = z + h / 2 + .54; nah(p.x, p.y).stab([p.x, p.h - .2, p.y], [p.x, o, p.y], .06, '#a9afb3');
-    S.name('blau', [name], p.x, z, p.y, p.n, w, h, .12); S.name(ende ? 'ende' : 'rueck', ende || [], p.x, z, p.y, p.n + Math.PI, w, h, .12); S.zeichen('g50', p.x + c * .085, o, p.y + s * .085, p.n, 1.1, 1.1, null); S.flaeche(this.schildStoff(), p.x, o, p.y, p.n + Math.PI, 1.1, 1.1, SUV(ende ? 'e50' : 'rRund'), .12);
+    S.name('blau', [name], p.x, z, p.y, p.n, w, h, .12); S.name('ende', ende, p.x, z, p.y, p.n + Math.PI, w, h, .12); S.zeichen('g50', p.x + c * .085, o, p.y + s * .085, p.n, 1.1, 1.1, null); S.flaeche(this.schildStoff(), p.x, o, p.y, p.n + Math.PI, 1.1, 1.1, SUV('e50'), .12);
   },
   ortstafeln(N, add, nah) {
     const L = this.str.orte.filter(o => o.tore), S = new Schilder(this); for (const o of L) for (const t of o.tore) {
