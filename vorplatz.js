@@ -5,7 +5,7 @@ Object.assign(Welt.prototype, {
   treppe(x, z, y, a, put, dach) { // Abgang zur Unterführung: Brüstung mit Handlauf, blaue Tafel; Schacht und Stufen folgen in abgaenge()
     const c = Math.cos(a), k = Math.sin(a), Q = (u, h, v, sx, sy, sz, f) => put(x + c * u - k * v, z + h, y + k * u + c * v, a, sx, sy, sz, f), S = '#4a545d', B = '#cbc7bc'; (this.trepL ||= []).push([x, z, y, a]);
     for (const v of [-1.18, 1.18]) { Q(.1, .45, v, 8.5, .9, .16, B); Q(.1, 1.06, v, 8.5, .06, .06, S); for (const u of [-4, -1.3, 1.4, 4.1]) Q(u, .98, v, .05, .16, .05, S); } Q(4.3, .45, 0, .16, .9, 2.52, B); Q(4.3, 1.06, 0, .06, .06, 2.4, S);
-    Q(-4.25, 1.55, 1.32, .08, 3.1, .08, S); Q(-4.25, 2.6, 1.32, .1, .9, .9, '#1b3f93'); for (let i = 0; i < 4; i++) Q(-4.25, 2.38 + i * .13, 1.12 + i * .13, .13, .05, .17, '#f4f6f8'); // Tafel mit Treppe
+    Q(-4.25, 1.35, 1.32, .08, 2.7, .08, S); Q(-4.42, 2.28, 1.32, .06, .76, .76, '#1b3f93'); Q(-4.33, 2.28, 1.32, .14, .1, .1, S); for (let i = 0; i < 4; i++) Q(-4.455, 2.1 + i * .11, 1.15 + i * .11, .03, .045, .15, '#f4f6f8'); // Tafel mit Treppe
     if (dach) { Q(.1, 2.95, 0, 9.4, .14, 3.4, '#4f5a63'); Q(.1, 2.86, 0, 9, .05, 3, '#e9ebea'); for (const u of [-3.9, 4.1]) for (const v of [-1.32, 1.32]) Q(u, 1.45, v, .1, 2.9, .1, S); }
   },
   abgaenge(add) { // der Deckel stanzt ein Loch in den Boden, dahinter liegen Stufen, Wände und Gang

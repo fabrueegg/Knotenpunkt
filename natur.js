@@ -2,21 +2,25 @@
 'use strict';
 const lin = f => { const c = new THREE.Color(f); return [c.r, c.g, c.b]; }, gl3 = f => `vec3(${lin(f).map(v => v.toFixed(4)).join()})`;
 
-function texFelder() { // unregelmässige Parzellen aus schräg geteilten Vielecken, kachelbar
+function texFelder() { // Parzellen mit geraden Grenzen aus schräg geteilten Vielecken, dazwischen Feldwege; kachelbar
   return tex(leinwand(2048, 2048, (x, W) => {
-    const r = rnd(77), wiese = ['#93b05c', '#9bb865', '#88a653', '#a3bd6c', '#8fae5e', '#7f9f4f', '#a9bf74'], acker = [['#c9b46a', '#b79f55'], ['#d3c27d', '#c2ae66'], ['#6f9145', '#557634'], ['#7c9a4b', '#64823a'], ['#9a8260', '#86704f'], ['#d8c95c', '#c3b548']], flaeche = P => { let a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); return Math.abs(a / 2); };
+    const r = rnd(77), wiese = ['#6f9a3f', '#7ba546', '#5f8c38', '#87ae4f', '#54803a', '#4c7636', '#93b45a', '#6c9440', '#a3b566'], acker = [['#cdb877', '#b39c5c'], ['#d9c98d', '#c0ad6c'], ['#567f35', '#426a2b'], ['#658f3c', '#4f772f'], ['#84694c', '#6b5139'], ['#967a59', '#7d6245'], ['#74593f', '#5d4531'], ['#d9c64e', '#bfab3e'], ['#a99d5e', '#8f834a']], flaeche = P => { let a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); return Math.abs(a / 2); }, wege = [], ecken = [];
     const teil = (P, z) => {
-      const A = flaeche(P); if (z && A > 9000 && (A > 60000 || r() < .72)) {
-        let m = 0, k = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > m) { m = l; k = i; } }); const p = P[k], q = P[(k + 1) % P.length], t = .32 + r() * .36, w = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.PI / 2 + (r() - .5) * .5, X = p[0] + (q[0] - p[0]) * t, Y = p[1] + (q[1] - p[1]) * t, nx = -Math.sin(w), ny = Math.cos(w), L = [], R = [];
-        P.forEach((a, i) => { const b = P[(i + 1) % P.length], da = (a[0] - X) * nx + (a[1] - Y) * ny, db = (b[0] - X) * nx + (b[1] - Y) * ny; (da > 0 ? L : R).push(a); if (da > 0 !== db > 0) { const s = da / (da - db), c = [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]; L.push(c); R.push(c); } }); if (L.length > 2 && R.length > 2) { teil(L, z - 1); teil(R, z - 1); return; }
+      const A = flaeche(P); if (z && A > 5200 && (A > 30000 || r() < .74)) {
+        let m = 0, k = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > m) { m = l; k = i; } }); const p = P[k], q = P[(k + 1) % P.length], t = .34 + r() * .32, w = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.PI / 2 + (r() - .5) * (A > 200000 ? .5 : .16), X = p[0] + (q[0] - p[0]) * t, Y = p[1] + (q[1] - p[1]) * t, nx = -Math.sin(w), ny = Math.cos(w), L = [], R = [], S = [];
+        P.forEach((a, i) => { const b = P[(i + 1) % P.length], da = (a[0] - X) * nx + (a[1] - Y) * ny, db = (b[0] - X) * nx + (b[1] - Y) * ny; (da > 0 ? L : R).push(a); if (da > 0 !== db > 0) { const s = da / (da - db), c = [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]; L.push(c); R.push(c); S.push(c); } }); if (L.length > 2 && R.length > 2) { if (S.length === 2 && A > 60000 && (A > 260000 || r() < .55)) wege.push([S, r()]); teil(L, z - 1); teil(R, z - 1); return; }
       }
-      const weg = () => { x.beginPath(); P.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); }, gras = r() < .66, F = gras ? null : acker[r() * acker.length | 0]; weg(); x.save(); x.clip(); x.fillStyle = gras ? wiese[r() * wiese.length | 0] : F[0]; x.fillRect(0, 0, W, W);
+      const weg = () => { x.beginPath(); P.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); }, gras = r() < .67, F = gras ? null : acker[r() * acker.length | 0]; weg(); x.save(); x.clip(); x.fillStyle = gras ? wiese[r() * wiese.length | 0] : F[0]; x.fillRect(0, 0, W, W);
       let m = 0, w = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > m) { m = l; w = Math.atan2(q[1] - p[1], q[0] - p[0]); } }); const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length; x.translate(cx, cy); x.rotate(w);
-      if (!gras) { x.fillStyle = F[1]; x.globalAlpha = .45; for (let v = -500; v < 500; v += 5) x.fillRect(-600, v, 1200, 2); x.globalAlpha = .25; x.fillStyle = '#5d5a3a'; for (let v = -500 + r() * 20; v < 500; v += 34) x.fillRect(-600, v, 1200, 1.5); } else if (r() < .4) { x.globalAlpha = .13; for (let v = -500, i = 0; v < 500; v += 9, i++) { x.fillStyle = i % 2 ? '#e9f0b0' : '#33501f'; x.fillRect(-600, v, 1200, 9); } } x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
-      for (let i = 0; i < 10; i++) { const a = cx + (r() - .5) * 260, b = cy + (r() - .5) * 260, s = 25 + r() * 70, g = x.createRadialGradient(a, b, 0, a, b, s), h = r() < .5 ? '50,70,20' : '235,235,170'; g.addColorStop(0, `rgba(${h},.13)`); g.addColorStop(1, `rgba(${h},0)`); x.fillStyle = g; x.fillRect(a - s, b - s, 2 * s, 2 * s); } x.restore();
-      weg(); x.strokeStyle = '#8ba457'; x.lineWidth = 3; x.stroke(); if (r() < .22) { P.forEach((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (r() < .5) for (let s = 0; s < l; s += 3 + r() * 5) { x.fillStyle = ['#4f6d35', '#5a793c', '#466330'][r() * 3 | 0]; x.beginPath(); x.arc(p[0] + (q[0] - p[0]) * s / l + r() * 2, p[1] + (q[1] - p[1]) * s / l + r() * 2, 1.5 + r() * 2.2, 0, 7); x.fill(); } }); }
+      if (!gras) { x.fillStyle = F[1]; x.globalAlpha = .5; for (let v = -500; v < 500; v += 4) x.fillRect(-600, v, 1200, 1.6); x.globalAlpha = .4; x.fillStyle = F[1]; for (let v = -500 + r() * 20; v < 500; v += 18) { x.fillRect(-600, v, 1200, 1.1); x.fillRect(-600, v + 2.4, 1200, 1.1); } } // Saatreihen und Fahrgassen
+      else { const q = r(); if (q < .5) { const b = 3.5 + r() * 3; x.globalAlpha = .06 + r() * .09; for (let v = -500, i = 0; v < 500; v += b, i++) { x.fillStyle = i % 2 ? '#dbe8a0' : '#2c4a1a'; x.fillRect(-600, v, 1200, b); } } else if (q < .66) { x.globalAlpha = .55; x.fillStyle = '#b9bd78'; for (let v = -500; v < 500; v += 8) x.fillRect(-600, v, 1200, 2.2); } } x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; // Mähstreifen, Heuschwaden
+      for (let i = 0; i < 5; i++) { const a = cx + (r() - .5) * 200, b = cy + (r() - .5) * 200, s = 25 + r() * 60, g = x.createRadialGradient(a, b, 0, a, b, s), h = r() < .5 ? '40,60,20' : '235,235,170'; g.addColorStop(0, `rgba(${h},.09)`); g.addColorStop(1, `rgba(${h},0)`); x.fillStyle = g; x.fillRect(a - s, b - s, 2 * s, 2 * s); } x.restore();
+      weg(); x.strokeStyle = gras ? '#6d8c41' : '#87994f'; x.lineWidth = 1.6; x.stroke(); if (r() < .16) ecken.push(P);
     };
-    teil([[0, 0], [W, 0], [W, W], [0, W]], 14); korn(x, W, W, 26000, ['#ffffff12', '#2d3a1016'], r, 5);
+    teil([[0, 0], [W, 0], [W, W], [0, W]], 16);
+    for (const P of ecken) P.forEach((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (r() < .4) for (let s = 0; s < l; s += 2.5 + r() * 4) { x.fillStyle = ['#3f5d2b', '#4b6a32', '#385427'][r() * 3 | 0]; x.beginPath(); x.arc(p[0] + (q[0] - p[0]) * s / l + r() * 2, p[1] + (q[1] - p[1]) * s / l + r() * 2, 1.4 + r() * 1.9, 0, 7); x.fill(); } });
+    x.lineCap = 'round'; for (const [[a, b], q] of wege) for (const [f, l] of [['#7f9250', 4.4], [q < .5 ? '#c4bda9' : '#b7ae98', 2.7], ...(q < .5 ? [] : [['#9aa06f', .7]])]) { x.strokeStyle = f; x.lineWidth = l; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
+    korn(x, W, W, 20000, ['#ffffff10', '#2d3a1014'], r, 4);
   }), true);
 }
 function texWellen() { const n = 128, H = new Float32Array(n * n), r = rnd(21), W = Array.from({ length: 26 }, () => [Math.round((r() - .5) * 22), Math.round((r() - .5) * 22), r() * 6.3]); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const [a, b, p] of W) H[j * n + i] += Math.sin((i * a + j * b) / n * 6.2832 + p) / (3 + Math.hypot(a, b)); return tex(leinwand(n, n, x => { const D = x.createImageData(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 4, dx = H[j * n + (i + 1) % n] - H[j * n + (i + n - 1) % n], dy = H[((j + 1) % n) * n + i] - H[((j + n - 1) % n) * n + i]; D.data.set([128 + dx * 150, 128 + dy * 150, 255, 255], k); } x.putImageData(D, 0, 0); }), true, false); }
@@ -33,13 +37,15 @@ const Natur = {
         vec2 vP=vP3.xz,p2=mat2(.94,.34,-.34,.94)*vP;
         float k1=texture2D(tK,vP/23.).r,k2=texture2D(tK,p2/310.).r,k3=texture2D(tK,vP/2900.).r,k5=texture2D(tK,p2/67.).r;
         float nah=1.-smoothstep(120.,800.,vFogDepth),mit=1.-smoothstep(900.,4200.,vFogDepth),k0=texture2D(tG,p2/4.6).r,k4=${MOBIL ? 'k0' : 'texture2D(tG,vP/11.).r'};
-        vec2 w=vec2(sin(vP.y/290.+1.7*sin(vP.x/530.)),sin(vP.x/340.+1.4*sin(vP.y/610.)))*46.+vec2(sin(vP.y/83.),sin(vP.x/97.))*5.;
-        diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(1.12,1.06,.82),smoothstep(.45,.62,k2)),texture2D(tF,(p2+w)/2600.).rgb,smoothstep(.2,.6,vN4.x+(k2-.5)*.5)*.88);
-        float ort=vN4.w+(k5-.5)*.35;
-        diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#93ad60')},smoothstep(.12,.38,ort));
+        vec2 w=vec2(sin(vP.y/1130.+1.1*sin(vP.x/1700.)),sin(vP.x/1270.+sin(vP.y/1900.)))*70.;
+        float feld=smoothstep(.1,.16,vN4.x+(k2-.5)*.1);vec3 fl3=texture2D(tF,(p2+w)/2300.).rgb;float ak=smoothstep(.9,1.05,fl3.r/fl3.g)*(1.-smoothstep(.5,.62,fl3.b/fl3.r))*max(1.-smoothstep(.34,.4,vN4.x),smoothstep(.02,.06,vN4.w));
+        fl3=mix(fl3,vec3(.62,1.,.3)*(.11+.5*dot(fl3,vec3(.3,.6,.1))),ak); // am Hang nur Wiesen und Weiden
+        diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(1.08,1.02,.86),smoothstep(.45,.62,k2)),fl3,feld*.94);
+        float ort=vN4.w+(k5-.5)*.2+(k2-.5)*.3;
+        diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#7c9f4c')},smoothstep(.24,.32,ort));
         diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#a5a294')},smoothstep(.66,.92,ort)*.7);
-        float wald=smoothstep(.42,.72,vN4.z+(k2-.5)*.5+(k5-.5)*.4)*(1.-smoothstep(.02,.2,vN4.w));
-        diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#4f7039')},mix(${gl3('#6b7a44')},${gl3('#7c7450')},nah*.6),smoothstep(.42,.62,k5+(k1-.5)*.5)),wald);
+        float wald=smoothstep(.46,.58,vN4.z+(k2-.5)*.3+(k5-.5)*.3)*(1.-smoothstep(.02,.2,vN4.w));
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#3f5f2e')},mix(${gl3('#54683a')},${gl3('#6f6846')},nah*.6),smoothstep(.42,.62,k5+(k1-.5)*.5)),wald);
         float st=vN4.y+(k2-.5)*.75+(k5-.5)*.5+(k1-.5)*.25,fels=smoothstep(.52,.74,st+max(0.,(vP3.y-560.)/520.));
         float kR=.52;vec2 ur=vec2((vP.x+vP.y)*.7+vP3.y*.25,vP3.y*1.25+(vP.x-vP.y)*.2)/50.,rx=dFdx(ur),ry=dFdy(ur);if(fels>.01&&vFogDepth<7000.)kR=textureGrad(tR,ur,rx,ry).r${MOBIL ? '' : '*.6+.4*textureGrad(tR,ur*.24,rx*.24,ry*.24).r'};
         float band=sin(vP3.y*.42+k2*16.+vP.x*.012)*.5+.5;
@@ -48,20 +54,20 @@ const Natur = {
         float schutt=smoothstep(.36,.5,st)*(1.-fels)*smoothstep(330.,520.,vP3.y);
         diffuseColor.rgb=mix(diffuseColor.rgb,${gl3('#a19a86')},schutt*.6);
         float blu=sin(vP.x/97.+1.3*sin(vP.y/141.))*sin(vP.y/83.+1.1*sin(vP.x/119.));blu=smoothstep(.4,.62,blu)*(1.-wald)*(1.-fels)*(1.-smoothstep(.05,.2,ort))*(1.-smoothstep(330.,480.,vP3.y))*step(0.,vP3.y);
-        if(blu>.01){vec3 bf=k1>.52?${gl3('#e2c93f')}:k5>.5?${gl3('#e9e3da')}:${gl3('#c98fc6')};diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#9db35c')},bf,mix(.24,smoothstep(.5,.62,k0)*.75,mit)),blu*.8);}
+        if(blu>.01){vec3 bf=k1>.52?${gl3('#e2c93f')}:k5>.5?${gl3('#e9e3da')}:${gl3('#c98fc6')};diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#9db35c')},bf,mix(.24,smoothstep(.5,.62,k0)*.75,mit)),blu*mix(.5,.05,smoothstep(120.,520.,vFogDepth)));}
         if(vP3.y<1.2&&length((vP-uSee.xy)/uSee.zw)<1.4){float strand=smoothstep(.25,-.28,vP3.y+(k5-.5)*1.6+(k2-.5)*1.3)*(1.-smoothstep(1.13,1.21,length((vP-uSee.xy)/uSee.zw)+(k5-.5)*.08)),nassS=smoothstep(-.75,-1.,vP3.y);diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gl3('#d9cba0')},${gl3('#a89a76')},nassS)*(.86+k1*.3),strand);}
         float schnee=smoothstep(1060.,1210.,vP3.y+(k2-.5)*330.+(k5-.5)*160.-vN4.y*130.);schnee=max(schnee,smoothstep(.18,.62,uSn*1.15+(k5-.5)*.5+(k1-.5)*.35-.05-fels*.45-wald*.2)*step(.01,uSn)*.93);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.96),schnee);
-        diffuseColor.rgb*=1.+nah*((k0-.49)*1.15+(k4-.49)*.7)*(1.-schnee*.8)*(1.-fels*.75);
-        diffuseColor.rgb*=mix(1.,(.62+.76*k1)*(.66+.68*k2)*(.76+.48*k3),1.-schnee*.75);
+        diffuseColor.rgb*=1.+nah*((k0-.49)*1.+(k4-.49)*.35)*(1.-schnee*.8)*(1.-fels*.75);
+        diffuseColor.rgb*=mix(1.,mix(1.,(.62+.76*k1)*(.66+.68*k2)*(.76+.48*k3),max(max(fels,wald*.7),.3)),1.-schnee*.75);
         float wo=textureLod(tK,(vP+uT*vec2(9.,3.5))/11000.,2.).r;diffuseColor.rgb*=(1.-.26*smoothstep(.5,.58,wo))*(1.-.2*uNass);
         vec2 dN=${MOBIL ? 'vec2(k5-k1,k5-k2)*.5' : 'vec2(k5-texture2D(tK,(p2+vec2(2.2,0.))/67.).r,k5-texture2D(tK,(p2+vec2(0.,2.2))/67.).r)'};`)
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(dN.x,0.,dN.y,0.)).xyz*mit*mix(1.6,2.4,max(fels,wald*.6)));');
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(dN.x,0.,dN.y,0.)).xyz*mit*mix(.55,2.4,max(fels,wald*.6)));');
     }; return m;
   },
   gelaende(N) { // Kacheln teilen sich die Eckpunkte. Weit weg und ohne Gleise genügt ein gröberes Netz
     const G = N.gel, R = G.R; if (this.gelK === G && this.gelV === G.v) return; const neu = this.gelP !== JSON.stringify(G.p); this.gelK = G; this.gelV = G.v; this.gelP = JSON.stringify(G.p);
-    const E = [600, 1500, 3000, 5200, 8200, 12500, 20000], q = E.length, nx = R.nx + 2 * q, ny = R.ny + 2 * q, wiese = lin('#8fae5d'), alp = lin('#93a25f'), sand = lin('#c9bf95');
+    const E = [600, 1500, 3000, 5200, 8200, 12500, 20000], q = E.length, nx = R.nx + 2 * q, ny = R.ny + 2 * q, wiese = lin('#789c47'), alp = lin('#86985a'), sand = lin('#c9bf95');
     if (neu || !this.gelT) {
       for (const o of [...this.landG.children]) { this.landG.remove(o); o.geometry.dispose(); } const ach = (a, n) => [...E.slice().reverse().map(e => a - e), ...Array.from({ length: n }, (_, i) => a + i * R.d), ...E.map(e => a + (n - 1) * R.d + e)], X = ach(R.x0, R.nx), Y = ach(R.y0, R.ny), T = this.gelT = { X, Y, pos: new Float32Array(nx * ny * 3), nor: new Int16Array(nx * ny * 4), col: new Uint16Array(nx * ny * 4), an: new Float32Array(nx * ny * 4), alt: null };
       const P = T.pos; for (let j = 0, n = 0; j < ny; j++) for (let i = 0; i < nx; i++, n++) { const inn = i >= q && i < q + R.nx && j >= q && j < q + R.ny; P[n * 3] = X[i]; P[n * 3 + 2] = Y[j]; P[n * 3 + 1] = inn ? G.g[(j - q) * R.nx + i - q] : G.basis(X[i], Y[j]); }
@@ -72,7 +78,7 @@ const Natur = {
     T.alt = G.g;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const n = j * nx + i, l = i ? n - 1 : n, r = i < nx - 1 ? n + 1 : n, o = j ? n - nx : n, u = j < ny - 1 ? n + nx : n, h = pos[n * 3 + 1], gx = (pos[r * 3 + 1] - pos[l * 3 + 1]) / (pos[r * 3] - pos[l * 3]), gy = (pos[u * 3 + 1] - pos[o * 3 + 1]) / (pos[u * 3 + 2] - pos[o * 3 + 2]), st = Math.hypot(gx, gy), t = Math.max(0, Math.min(1, (h - 250) / 250)), s = h < -.9 && G.p?.see || G.fl.length && G.seeBei(X[i], Y[j], .98), L = 32767 / Math.sqrt(1 + gx * gx + gy * gy);
-      nor[n * 4] = -gx * L; nor[n * 4 + 1] = L; nor[n * 4 + 2] = -gy * L; for (let k = 0; k < 3; k++) col[n * 4 + k] = 65535 * (s ? sand[k] : wiese[k] + (alp[k] - wiese[k]) * t); col[n * 4 + 3] = 65535; an[n * 4] = Math.max(0, 1 - st * 8) * Math.max(0, 1 - h / 330) * (h > -.7 && !s ? 1 : 0); an[n * 4 + 1] = s ? 0 : st; an[n * 4 + 2] = h < 620 && !s ? this.waldig(G, X[i], Y[j], h, st) * (1 - glatt((h - 520) / 100)) : 0;
+      nor[n * 4] = -gx * L; nor[n * 4 + 1] = L; nor[n * 4 + 2] = -gy * L; for (let k = 0; k < 3; k++) col[n * 4 + k] = 65535 * (s ? sand[k] : wiese[k] + (alp[k] - wiese[k]) * t); col[n * 4 + 3] = 65535; an[n * 4] = Math.max(0, 1 - st * 3.4) * Math.max(0, 1 - h / 620) * (h > -.7 && !s ? 1 : 0); an[n * 4 + 1] = s ? 0 : st; an[n * 4 + 2] = h < 620 && !s ? this.waldig(G, X[i], Y[j], h, st) * (1 - glatt((h - 520) / 100)) : 0;
     }
     for (const k in T.A) T.A[k].needsUpdate = true;
     if (neu || !this.kacheln) {
@@ -104,7 +110,7 @@ const Natur = {
   ortBoden(N) { // Gärten und Plätze unter den Siedlungen
     const A = this.aN, a = A.array, R = N.gel.R; for (let i = 3; i < a.length; i += 4) a[i] = 0;
     for (const o of this.str.orte) { const O = o.typ === 'O', e = Math.sqrt(o.ew || 0), k = O ? Math.min(330, 60 + e * 1.15) * (o.art === 'stadt' ? 1 : .55) : o.typ === 'I' || o.typ === 'G' ? 120 : 0, r = O ? 170 + e * 1.9 : k ? 190 : 210;
-      for (let j = Math.max(0, Math.floor((o.y - r - R.y0) / R.d)); j < Math.min(R.ny, (o.y + r - R.y0) / R.d); j++) for (let i = Math.max(0, Math.floor((o.x - r - R.x0) / R.d)); i < Math.min(R.nx, (o.x + r - R.x0) / R.d); i++) { const d = Math.hypot(R.x0 + i * R.d - o.x, R.y0 + j * R.d - o.y), n = ((j + this.aNq) * this.aNx + i + this.aNq) * 4 + 3; a[n] = Math.max(a[n], .45 * (1 - glatt((d - r * .75) / (r * .25))) + .5 * (k ? 1 - glatt((d - k * .4) / (k * .5)) : 0)); } }
+      for (let j = Math.max(0, Math.floor((o.y - r - R.y0) / R.d)); j < Math.min(R.ny, (o.y + r - R.y0) / R.d); j++) for (let i = Math.max(0, Math.floor((o.x - r - R.x0) / R.d)); i < Math.min(R.nx, (o.x + r - R.x0) / R.d); i++) { const d = Math.hypot(R.x0 + i * R.d - o.x, R.y0 + j * R.d - o.y), n = ((j + this.aNq) * this.aNx + i + this.aNq) * 4 + 3; a[n] = Math.max(a[n], .45 * (1 - glatt((d - r * .5) / (r * .5))) + .5 * (k ? 1 - glatt((d - k * .4) / (k * .5)) : 0)); } }
     for (const s of N.stations.values()) { const L = s.len / 2 + 130, c = Math.cos(s.a), k = Math.sin(s.a), r = L + 110; for (let j = Math.max(0, Math.floor((s.y - r - R.y0) / R.d)); j < Math.min(R.ny, (s.y + r - R.y0) / R.d); j++) for (let i = Math.max(0, Math.floor((s.x - r - R.x0) / R.d)); i < Math.min(R.nx, (s.x + r - R.x0) / R.d); i++) { const dx = R.x0 + i * R.d - s.x, dy = R.y0 + j * R.d - s.y, d = Math.hypot(Math.max(0, Math.abs(dx * c + dy * k) - L + 60), Math.max(0, Math.abs(dy * c - dx * k) - 70)), n = ((j + this.aNq) * this.aNx + i + this.aNq) * 4 + 3; a[n] = Math.max(a[n], .24 * (1 - glatt((d - 30) / 70))); } }
     A.needsUpdate = true;
   },

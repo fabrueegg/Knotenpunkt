@@ -18,7 +18,7 @@ function texStrasse(art) { // quer eine Fahrbahn, längs 12 m
   }), true); t.premultiplyAlpha = true; return t;
 }
 function texBelag() { // Splitt im Asphalt, 4 m
-  return tex(leinwand(512, 512, (x, w, h) => { const r = rnd(44); x.fillStyle = '#626568'; x.fillRect(0, 0, w, h); korn(x, w, h, 26000, ['#ffffff16', '#0000001e', '#ffffff0c', '#0000002a', '#c9c2b41c', '#8f9aa41c'], r, 3.2); korn(x, w, h, 900, ['#d8d4c838', '#1a1b1d50'], r, 3.6); }), true);
+  return tex(leinwand(512, 512, (x, w, h) => { const r = rnd(44); x.fillStyle = '#7a7c7c'; x.fillRect(0, 0, w, h); korn(x, w, h, 26000, ['#ffffff16', '#0000001e', '#ffffff0c', '#0000002a', '#c9c2b41c', '#8f9aa41c'], r, 3.2); korn(x, w, h, 900, ['#d8d4c838', '#1a1b1d50'], r, 3.6); }), true);
 }
 function texWolke() { return tex(leinwand(256, 256, (x, w, h) => { const r = rnd(77); x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const X = r() * w, Y = r() * h, R = 14 + r() * 44, f = r() < .5 ? '#ffffff' : '#000000'; for (const a of [-w, 0, w]) for (const b of [-h, 0, h]) { const g = x.createRadialGradient(X + a, Y + b, 0, X + a, Y + b, R); g.addColorStop(0, f + '2e'); g.addColorStop(1, f + '00'); x.fillStyle = g; x.fillRect(X + a - R, Y + b - R, 2 * R, 2 * R); } } }), true, false); }
 function texKies() { return tex(leinwand(256, 256, (x, w, h) => { const r = rnd(5); x.fillStyle = '#77706a'; x.fillRect(0, 0, w, h); korn(x, w, h, 5200, ['#8d867e', '#5f5954', '#9c958c', '#6d655f', '#4d4844', '#857b70'], r, 6); }), true); }
